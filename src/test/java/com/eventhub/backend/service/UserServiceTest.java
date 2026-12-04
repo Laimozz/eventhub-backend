@@ -51,6 +51,9 @@ class UserServiceTest {
     @Mock
     private AiOutboxService aiOutbox;
 
+    @Mock
+    private PasswordHistoryService passwordHistory;
+
     @InjectMocks
     private UserService userService;
 
@@ -558,7 +561,36 @@ class UserServiceTest {
 
             userService.changePassword(1, request);
 
+            verify(passwordHistory).ensureNotReused(1, "NewPassword456@");
             verify(userRepository).updatePasswordNative(1, "new_bcrypt_hash");
+            // Lưu hash mật khẩu CŨ vào lịch sử
+            verify(passwordHistory).record(1, "hashedpassword");
+        }
+
+        @Test
+        @DisplayName("Should throw 400 and not save when new password was used within the last 45 days")
+        void changePassword_WhenReusedWithin45Days_ShouldThrow400() {
+            ChangePasswordRequest request = new ChangePasswordRequest(
+                    "OldPassword123@",
+                    "NewPassword456@",
+                    "NewPassword456@"
+            );
+
+            when(userRepository.findUserByIdNative(1)).thenReturn(Optional.of(sampleUser));
+            when(passwordEncoder.matches("OldPassword123@", "hashedpassword")).thenReturn(true);
+            when(passwordEncoder.matches("NewPassword456@", "hashedpassword")).thenReturn(false);
+            org.mockito.Mockito.doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Mật khẩu mới không được trùng với mật khẩu đã dùng trong 45 ngày gần nhất"))
+                    .when(passwordHistory).ensureNotReused(1, "NewPassword456@");
+
+            assertThatThrownBy(() -> userService.changePassword(1, request))
+                    .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
+                        assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+                        assertThat(ex.getReason()).contains("45 ngày");
+                    });
+
+            verify(userRepository, never()).updatePasswordNative(anyInt(), anyString());
+            verify(passwordHistory, never()).record(anyInt(), anyString());
         }
 
         @Test

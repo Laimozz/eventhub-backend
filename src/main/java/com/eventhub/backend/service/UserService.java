@@ -29,6 +29,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final EventImageService eventImageService;
     private final AiOutboxService aiOutbox;
+    private final PasswordHistoryService passwordHistory;
 
     @Transactional(readOnly = true)
     public UserDetailDto getUserDetail(Integer userId) {
@@ -136,9 +137,14 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Mật khẩu mới phải bao gồm ít nhất 8 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt");
         }
 
-        // 5. Băm mật khẩu mới bằng BCrypt và lưu vào DB thông qua Native SQL
+        // 5. Không được trùng mật khẩu đã dùng trong 45 ngày gần nhất (bảng last_change_passwords)
+        passwordHistory.ensureNotReused(userId, request.newPassword());
+
+        // 6. Băm mật khẩu mới bằng BCrypt và lưu vào DB thông qua Native SQL,
+        //    rồi ghi lại mật khẩu cũ vào lịch sử (cùng giao dịch)
         String hashedNewPassword = passwordEncoder.encode(request.newPassword());
         userRepository.updatePasswordNative(userId, hashedNewPassword);
+        passwordHistory.record(userId, user.getPassword());
     }
 
     @Transactional
