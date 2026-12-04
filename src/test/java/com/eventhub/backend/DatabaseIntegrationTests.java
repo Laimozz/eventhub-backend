@@ -54,11 +54,12 @@ class DatabaseIntegrationTests {
                   AND table_name <> 'flyway_schema_history'
                 """, String.class)).containsExactlyInAnyOrder(
                 "users", "venues", "categories", "events", "ticket_types", "event_staffs",
-                "event_guests", "user_event_interactions", "bookings", "booking_items",
+                "event_guests", "bookings", "booking_items",
                 "tickets", "payments", "refunds", "notifications", "ai_conversations",
                 "ai_messages", "organizer_wallets", "withdrawal_requests", "payout_transactions", "refresh_tokens",
-                "event_ai_sync_logs", "ai_recommendation_logs", "user_ai_sync_logs",
-                "payment_finances");
+                "event_ai_sync_logs", "payment_finances", "last_change_passwords",
+                "ai_plans", "organizer_ai_subscriptions", "ai_usage", "ai_query_logs",
+                "user_event_scores", "user_score_states");
         flyway.validate();
         assertThat(flyway.info().pending()).isEmpty();
         assertThat(flyway.migrate().migrationsExecuted).isZero();
@@ -79,12 +80,6 @@ class DatabaseIntegrationTests {
         guest.setEvent(fixture.event());
         guest.setName("Test guest");
         persist(guest);
-
-        UserEventInteraction interaction = new UserEventInteraction();
-        interaction.setUser(fixture.user());
-        interaction.setEvent(fixture.event());
-        interaction.setInteractionType("TEST");
-        persist(interaction);
 
         Ticket ticket = new Ticket();
         ticket.setBookingItem(fixture.item());
@@ -154,8 +149,6 @@ class DatabaseIntegrationTests {
                 .isEqualTo(fixture.user().getId());
         assertThat(entityManager.find(EventGuest.class, guest.getId()).getEvent().getId())
                 .isEqualTo(fixture.event().getId());
-        assertThat(entityManager.find(UserEventInteraction.class, interaction.getId()).getUser().getId())
-                .isEqualTo(fixture.user().getId());
         Refund loadedRefund = entityManager.find(Refund.class, refund.getId());
         assertThat(loadedRefund.getPayment().getBooking().getId()).isEqualTo(loadedBooking.getId());
         assertThat(loadedRefund.getRefundedAt()).isNull();

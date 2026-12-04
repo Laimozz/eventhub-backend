@@ -43,7 +43,6 @@ public class BookingService {
     private final Clock clock;
     private final NotificationService notifications;
     private final FinanceLedgerService financeLedger;
-    private final AiOutboxService aiOutbox;
     private final org.springframework.context.ApplicationEventPublisher applicationEvents;
     private final RefundRepository refunds;
 
@@ -293,7 +292,6 @@ public class BookingService {
         notifications.create(booking.getEvent().getOrganizer(), "Có booking được xác nhận",
                 "Booking #" + booking.getId() + " cho sự kiện \"" + booking.getEvent().getName()
                         + "\" đã được xác nhận.", "BOOKING_CONFIRMED");
-        aiOutbox.logBookingInteraction(booking.getUser().getId(), booking.getEvent().getId());
     }
 
     @Transactional

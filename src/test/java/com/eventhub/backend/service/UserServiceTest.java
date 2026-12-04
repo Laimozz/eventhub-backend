@@ -49,9 +49,6 @@ class UserServiceTest {
     private EventImageService eventImageService;
 
     @Mock
-    private AiOutboxService aiOutbox;
-
-    @Mock
     private PasswordHistoryService passwordHistory;
 
     @InjectMocks

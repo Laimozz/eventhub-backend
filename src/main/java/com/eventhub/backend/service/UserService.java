@@ -28,7 +28,6 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final EventImageService eventImageService;
-    private final AiOutboxService aiOutbox;
     private final PasswordHistoryService passwordHistory;
 
     @Transactional(readOnly = true)
@@ -84,17 +83,6 @@ public class UserService {
                 cityToUpdate,
                 categoriesToUpdate
         );
-
-        // Kiểm tra thay đổi thực tế: Chỉ ghi outbox khi có sự thay đổi về Địa lý (City), Sở thích (Categories), hoặc Nhân khẩu học (DOB, Gender)
-        // Nếu người dùng chỉ đổi Họ tên, Số điện thoại, Email thì giữ nguyên 100% vector hiện tại (No-op đối với AI)
-        boolean cityChanged = !java.util.Objects.equals(cityToUpdate, existingUser.getCity());
-        boolean categoriesChanged = !java.util.Objects.equals(categoriesToUpdate, existingUser.getPreferredCategories());
-        boolean demographicsChanged = !java.util.Objects.equals(genderToUpdate, existingUser.getGender())
-                || !java.util.Objects.equals(request.dateOfBirth(), existingUser.getDateOfBirth());
-
-        if (cityChanged || categoriesChanged || demographicsChanged) {
-            aiOutbox.logUserOutbox(userId, "UPDATE_USER");
-        }
 
         User updatedUser = userRepository.findUserByIdNative(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Người dùng không tồn tại"));
