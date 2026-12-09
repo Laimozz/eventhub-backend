@@ -69,11 +69,11 @@ eventhub-automation-test/
                 ├── uc04_profile/             # 8 Test Cases
                 ├── uc05_change_password/     # 10 Test Cases
                 ├── uc06_notifications/       # 6 Test Cases
-                ├── uc07_booking/             # 9 Test Cases
-                ├── uc08_bookings/            # 7 Test Cases
+                ├── uc07_ai_chat/             # 8 Test Cases
+                ├── uc08_explore/             # 8 Test Cases
                 ├── uc09_tickets/             # 6 Test Cases
-                ├── uc10_filter/              # 8 Test Cases
-                ├── uc11_ai_chat/             # 8 Test Cases
+                ├── uc10_bookings/            # 7 Test Cases
+                ├── uc11_booking/             # 13 Test Cases
                 ├── uc12_create_event/        # 9 Test Cases
                 ├── uc13_staff_dispatch/      # 6 Test Cases
                 ├── uc14_cancel_event/        # 7 Test Cases
@@ -86,8 +86,7 @@ eventhub-automation-test/
                 ├── uc21_admin_payout/        # 8 Test Cases
                 ├── uc22_organizer_reports/   # 4 Test Cases
                 ├── uc23_edit_event/          # 3 Test Cases
-                ├── uc24_admin_dashboard/     # 2 Test Cases
-                └── uc25_search/              # 7 Test Cases
+                └── uc24_admin_dashboard/     # 2 Test Cases
 ```
 
 ---
@@ -136,10 +135,10 @@ cd e:\Coding\Do_an\Code\eventhub-automation-test
 
 > **Lưu ý:** Cú pháp Maven truyền thống (như `.\mvnw test -Dtest=TC_UC02_01_LoginCustomerSuccessTest`) vẫn hoạt động bình thường. Lưu ý **UC11 (Chat với AI)** được loại trừ theo yêu cầu đồ án.
 
-### Điều kiện chạy UC07 (Đặt vé thanh toán)
+### Điều kiện chạy UC11 (Đặt vé thanh toán)
 
 - Cần chạy đồng thời Frontend (`base.url`), Backend (`api.base.url`, mặc định `http://localhost:8080`) và PostgreSQL (`db.url`), với dữ liệu từ `seeddata.sql` nạp chưa quá 2 tuần (ngày diễn ra của sự kiện seed tính theo ngày nạp). Nếu sự kiện đã quá hạn bán vé, test sẽ **SKIP** kèm lý do.
-- TC_UC07_01, 08, 11 giả lập callback VNPay (IPN và return URL đã ký HMAC-SHA512), không nhập thẻ trên trang sandbox. Bộ test lấy `VNPAY_HASH_SECRET` theo thứ tự: `-Dvnpay.hash.secret=...`, biến môi trường `VNPAY_HASH_SECRET`, file `.env` của backend (`vnpay.env.file`, mặc định `../.env`). **Không** ghi secret vào `config.properties`.
-- TC_UC07_10 mở thêm một trình duyệt cho tài khoản thứ hai (`second.customer.email`, mặc định `demo20.customer2@example.test`).
-- TC_UC07_09 chờ job hết hạn booking của backend (chu kỳ 30 giây), nên chạy mất khoảng 1–2 phút.
+- TC_UC11_01, 08, 11, 13 chặn điều hướng sang cổng ngoài VNPay Sandbox ngay sau khi backend trả `paymentUrl`, lấy tham số giao dịch (`vnp_TxnRef`, `vnp_Amount`, `vnp_TmnCode`) để gửi **IPN đã ký HMAC-SHA512** bằng `VNPAY_HASH_SECRET` tới `/api/payments/vnpay/ipn`, rồi mở **return URL** đã ký. Cách này không bị kẹt ở trang ngoài và vẫn kiểm tra trọn vẹn luồng xác thực chữ ký của backend.
+- TC_UC11_10 mở thêm một trình duyệt cho tài khoản thứ hai (`second.customer.email`, mặc định `demo20.customer2@example.test`).
+- TC_UC11_09 chờ job hết hạn booking của backend (chu kỳ 30 giây), nên chạy mất khoảng 35–60 giây.
 - Sau mỗi test, `DatabaseCleaner` xóa booking phát sinh và tính lại kho vé (`ticket_types.reserved_quantity` / `remaining_quantity`).

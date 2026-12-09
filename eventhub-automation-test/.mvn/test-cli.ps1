@@ -17,11 +17,11 @@ $UcCatalog = [ordered]@{
     "04" = "Quan ly thong tin ca nhan (Profile)"
     "05" = "Doi mat khau (Change Password)"
     "06" = "Xem va quan ly thong bao (Notifications)"
-    "07" = "Dat ve & Thanh toan (Booking)"
-    "08" = "Lich su & Chi tiet Booking"
+    "07" = "Chat voi AI (AI Assistant Chatbot)"
+    "08" = "Tim kiem va loc su kien (Explore)"
     "09" = "Ve dien tu & QR Code (My Tickets)"
-    "10" = "Loc su kien da tieu chi (Filter)"
-    "11" = "Chat voi AI (AI Assistant Chatbot)"
+    "10" = "Lich su & Chi tiet Booking"
+    "11" = "Dat ve & Thanh toan (Booking)"
     "12" = "Ban to chuc tao su kien (Create Event)"
     "13" = "Phan cong nhan vien (Staff Dispatch)"
     "14" = "Huy su kien (Cancel Event)"
@@ -35,7 +35,6 @@ $UcCatalog = [ordered]@{
     "22" = "Bao cao ban to chuc (Organizer Reports)"
     "23" = "Chinh sua su kien (Edit Event)"
     "24" = "Dashboard & Thong ke Admin"
-    "25" = "Tim kiem su kien (Search)"
 }
 
 function Show-Usage {
@@ -171,11 +170,11 @@ foreach ($raw in $RawArgs) {
             break
         }
         "customer"    {
-            @(1..11) + @(25) | ForEach-Object { [void](Add-UcPattern "$_" $TestPatterns) }
+            @(1..11) | ForEach-Object { [void](Add-UcPattern "$_" $TestPatterns) }
             break
         }
         "ai"          {
-            [void](Add-UcPattern "11" $TestPatterns)
+            [void](Add-UcPattern "07" $TestPatterns)
             break
         }
         "organizer"   {

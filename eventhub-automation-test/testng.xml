@@ -44,15 +44,15 @@
         </packages>
     </test>
 
-    <test name="UC07 - Dat Ve Thanh Toan (Booking)">
+    <test name="UC07 - Chat Voi AI (AI Assistant Chatbot)">
         <packages>
-            <package name="com.eventhub.automation.tests.uc07_booking"/>
+            <package name="com.eventhub.automation.tests.uc07_ai_chat"/>
         </packages>
     </test>
 
-    <test name="UC08 - Xem Chi Tiet Booking (Booking History)">
+    <test name="UC08 - Tim Kiem Va Loc Su Kien (Explore)">
         <packages>
-            <package name="com.eventhub.automation.tests.uc08_bookings"/>
+            <package name="com.eventhub.automation.tests.uc08_explore"/>
         </packages>
     </test>
 
@@ -62,15 +62,15 @@
         </packages>
     </test>
 
-    <test name="UC10 - Loc Su Kien (Filter)">
+    <test name="UC10 - Xem Chi Tiet Booking (Booking History)">
         <packages>
-            <package name="com.eventhub.automation.tests.uc10_filter"/>
+            <package name="com.eventhub.automation.tests.uc10_bookings"/>
         </packages>
     </test>
 
-    <test name="UC11 - Chat Voi AI (AI Assistant Chatbot)">
+    <test name="UC11 - Dat Ve Thanh Toan (Booking)">
         <packages>
-            <package name="com.eventhub.automation.tests.uc11_ai_chat"/>
+            <package name="com.eventhub.automation.tests.uc11_booking"/>
         </packages>
     </test>
 
@@ -149,12 +149,6 @@
     <test name="UC24 - Bao Cao Thong Ke Admin (Admin Dashboard)">
         <packages>
             <package name="com.eventhub.automation.tests.uc24_admin_dashboard"/>
-        </packages>
-    </test>
-
-    <test name="UC25 - Tim Kiem Su Kien (Search)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc25_search"/>
         </packages>
     </test>
 

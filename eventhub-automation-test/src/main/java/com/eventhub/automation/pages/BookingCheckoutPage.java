@@ -122,14 +122,69 @@ public class BookingCheckoutPage extends BasePage {
     }
 
     /**
-     * Nhấn "Thanh toán qua VNPay" và chờ trình duyệt chuyển sang cổng VNPay.
-     * Trả về URL thanh toán (chứa các tham số vnp_*) do backend tạo.
+     * Nhấn "Thanh toán qua VNPay", bắt lại URL thanh toán (chứa vnp_TxnRef, vnp_Amount...) từ
+     * phản hồi thật của POST /api/bookings/{id}/payments/vnpay và chặn trình duyệt rời sang
+     * tên miền ngoài sandbox.vnpayment.vn để không bao giờ bị kẹt/treo ở cổng sandbox.
      */
     public String payAndWaitForVnPayRedirect() {
+        org.openqa.selenium.JavascriptExecutor js = (org.openqa.selenium.JavascriptExecutor) driver;
+        js.executeScript("""
+                window.__capturedVnPayUrl = null;
+                if (!window.__origXhrOpen) {
+                    window.__origXhrOpen = XMLHttpRequest.prototype.open;
+                    window.__origXhrSend = XMLHttpRequest.prototype.send;
+                }
+                XMLHttpRequest.prototype.open = function(method, url) {
+                    this.__ehUrl = url;
+                    return window.__origXhrOpen.apply(this, arguments);
+                };
+                XMLHttpRequest.prototype.send = function() {
+                    if (this.__ehUrl && this.__ehUrl.indexOf('/payments/vnpay') !== -1) {
+                        this.addEventListener('readystatechange', function() {
+                            if (this.readyState === 4 && this.status >= 200 && this.status < 300) {
+                                try {
+                                    var parsed = JSON.parse(this.responseText);
+                                    if (parsed && parsed.paymentUrl) {
+                                        window.__capturedVnPayUrl = parsed.paymentUrl;
+                                        var safeBody = JSON.stringify(Object.assign({}, parsed, { paymentUrl: '' }));
+                                        Object.defineProperty(this, 'responseText', { configurable: true, value: safeBody });
+                                        Object.defineProperty(this, 'response', { configurable: true, value: safeBody });
+                                    }
+                                } catch (e) {}
+                            }
+                        });
+                    }
+                    return window.__origXhrSend.apply(this, arguments);
+                };
+                """);
+
         clickPay();
-        new WebDriverWait(driver, Duration.ofSeconds(30))
-                .until(d -> d.getCurrentUrl().contains("vnp_TxnRef="));
-        return driver.getCurrentUrl();
+
+        try {
+            return new WebDriverWait(driver, Duration.ofSeconds(20), Duration.ofMillis(100))
+                    .until(d -> {
+                        Object captured = ((org.openqa.selenium.JavascriptExecutor) d)
+                                .executeScript("return window.__capturedVnPayUrl;");
+                        if (captured instanceof String url && url.contains("vnp_TxnRef=")) {
+                            return url;
+                        }
+                        String currentUrl = d.getCurrentUrl();
+                        if (currentUrl.contains("vnp_TxnRef=")) {
+                            return currentUrl;
+                        }
+                        return null;
+                    });
+        } finally {
+            try {
+                js.executeScript("""
+                        if (window.__origXhrOpen) {
+                            XMLHttpRequest.prototype.open = window.__origXhrOpen;
+                            XMLHttpRequest.prototype.send = window.__origXhrSend;
+                        }
+                        """);
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     /** Chờ booking chuyển sang "Hết hạn" (trang tự cập nhật trạng thái 5 giây một lần). */

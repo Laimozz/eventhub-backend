@@ -217,7 +217,7 @@ public class DatabaseCleaner {
                             phone = '0908000009',
                             password = '$2a$12$hweuGtSsNY/7tUFke/kHwuThHy/H/5qu9mC8o6U5Ds6gqFui..J9.',
                             status = 'ACTIVE'
-                        WHERE email = 'seed.customer1@eventhub.local'
+                        WHERE email IN ('seed.customer1@eventhub.local', 'demo20.customer1@example.test')
                         """);
 
                 // 13b. Restore default test password (EventHub@123) and clear password history for all seeded test users
@@ -229,6 +229,7 @@ public class DatabaseCleaner {
                                 'vol.customer1@eventhub.test',
                                 'seed.customer1@eventhub.local',
                                 'demo20.customer1@example.test',
+                                'demo20.customer2@example.test',
                                 'vol.organizer1@eventhub.test',
                                 'seed.organizer1@eventhub.local',
                                 'demo20.organizer1@example.test',
@@ -248,6 +249,7 @@ public class DatabaseCleaner {
                             'vol.customer1@eventhub.test',
                             'seed.customer1@eventhub.local',
                             'demo20.customer1@example.test',
+                            'demo20.customer2@example.test',
                             'vol.organizer1@eventhub.test',
                             'seed.organizer1@eventhub.local',
                             'demo20.organizer1@example.test',
@@ -286,6 +288,7 @@ public class DatabaseCleaner {
                             'vol.staff1@eventhub.test',
                             'seed.admin@eventhub.local',
                             'demo20.customer1@example.test',
+                            'demo20.customer2@example.test',
                             'demo20.organizer1@example.test',
                             'demo20.staff1@example.test',
                             'demo20.admin@example.test'
@@ -365,6 +368,7 @@ public class DatabaseCleaner {
                             'vol.customer1@eventhub.test',
                             'seed.customer1@eventhub.local',
                             'demo20.customer1@example.test',
+                            'demo20.customer2@example.test',
                             'vol.organizer1@eventhub.test',
                             'seed.organizer1@eventhub.local',
                             'demo20.organizer1@example.test',
@@ -384,6 +388,7 @@ public class DatabaseCleaner {
                         'vol.customer1@eventhub.test',
                         'seed.customer1@eventhub.local',
                         'demo20.customer1@example.test',
+                        'demo20.customer2@example.test',
                         'vol.organizer1@eventhub.test',
                         'seed.organizer1@eventhub.local',
                         'demo20.organizer1@example.test',
