@@ -13,12 +13,12 @@ uc_label() {
     02) echo "Dang nhap he thong (Login)" ;;
     03) echo "Dang xuat (Logout)" ;;
     04) echo "Quan ly thong tin ca nhan (Profile)" ;;
-    05) echo "Tim kiem su kien (Search)" ;;
-    06) echo "Loc su kien da tieu chi (Filter)" ;;
+    05) echo "Doi mat khau (Change Password)" ;;
+    06) echo "Xem va quan ly thong bao (Notifications)" ;;
     07) echo "Dat ve & Thanh toan (Booking)" ;;
     08) echo "Lich su & Chi tiet Booking" ;;
     09) echo "Ve dien tu & QR Code (My Tickets)" ;;
-    10) echo "Thong bao nguoi dung (Notifications)" ;;
+    10) echo "Loc su kien da tieu chi (Filter)" ;;
     11) echo "Chat voi AI (AI Assistant Chatbot)" ;;
     12) echo "Ban to chuc tao su kien (Create Event)" ;;
     13) echo "Phan cong nhan vien (Staff Dispatch)" ;;
@@ -33,7 +33,7 @@ uc_label() {
     22) echo "Bao cao ban to chuc (Organizer Reports)" ;;
     23) echo "Chinh sua su kien (Edit Event)" ;;
     24) echo "Dashboard & Thong ke Admin" ;;
-    25) echo "Doi mat khau (Change Password)" ;;
+    25) echo "Tim kiem su kien (Search)" ;;
     *) echo "" ;;
   esac
 }

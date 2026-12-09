@@ -1,28 +1,32 @@
 package com.eventhub.automation.tests.uc04_profile;
 
-import com.eventhub.automation.BaseTest;
-import com.eventhub.automation.config.ConfigurationManager;
-import com.eventhub.automation.pages.LoginPage;
 import com.eventhub.automation.pages.ProfilePage;
+import com.eventhub.automation.utils.AuthTestData;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
-public class TC_UC04_03_UpdateFailedEmptyFullNameTest extends BaseTest {
+public class TC_UC04_03_UpdateFailedEmptyFullNameTest extends ProfileTestSupport {
 
-    @Test(description = "TC_UC04_03: Cập nhật thông tin thất bại khi để trống Họ và tên")
+    @Test(description = "TC_UC04_03: Cập nhật thất bại khi để trống Họ và tên")
     public void testUpdateFailedEmptyFullName() {
-        LoginPage loginPage = new LoginPage(getDriver()).open();
-        loginPage.login(ConfigurationManager.getCustomerEmail(), ConfigurationManager.getCustomerPassword());
+        ProfilePage profilePage = loginAndOpenEditProfile();
+        String originalName = getOriginalProfile().fullName();
 
-        ProfilePage profilePage = new ProfilePage(getDriver()).open();
-        profilePage.clickEditProfile();
-
-        // Xóa trống họ tên và submit
+        // Trường hợp 1: Xóa trắng Họ và tên
         profilePage.enterFullName("");
         profilePage.clickSubmit();
+        Assert.assertEquals(profilePage.getFirstFieldError(), MSG_FULL_NAME_EMPTY,
+                "Phải báo lỗi Họ và tên không được để trống");
+        Assert.assertTrue(profilePage.isEditFormDisplayed(), "Phải giữ nguyên ở form chỉnh sửa");
 
-        String error = profilePage.getFirstFieldError();
-        Assert.assertTrue(error.contains("không được để trống"), "Phải báo lỗi khi Họ và tên để trống. Thực tế: " + error);
+        // Trường hợp 2: Chỉ nhập khoảng trắng
+        profilePage.enterFullName("   ");
+        profilePage.clickSubmit();
+        Assert.assertEquals(profilePage.getFirstFieldError(), MSG_FULL_NAME_EMPTY,
+                "Họ và tên chỉ chứa khoảng trắng cũng phải bị chặn");
+
+        AuthTestData.ProfileRecord dbAfter = AuthTestData.findProfileByEmail(getOriginalProfile().email());
+        Assert.assertEquals(dbAfter.fullName(), originalName,
+                "Dữ liệu full_name trong CSDL không được thay đổi");
     }
 }
-

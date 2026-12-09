@@ -1,12 +1,14 @@
 package com.eventhub.automation.utils;
 
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class DataHelper {
     private static final Random random = new Random();
+    private static final AtomicLong SEQUENCE = new AtomicLong(1);
 
     public static String generateRandomEmail() {
-        return "auto_" + System.currentTimeMillis() + "@eventhub.test";
+        return "auto_" + System.currentTimeMillis() + "_" + SEQUENCE.getAndIncrement() + "@eventhub.test";
     }
 
     public static String generateRandomPhone() {

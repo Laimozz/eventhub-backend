@@ -4,27 +4,57 @@
 
 - **Mã Use Case:** UC07
 - **Tên Use Case:** Đặt vé và thanh toán (Book ticket & Payment)
-- **Tác nhân chính (Actor):** Customer, Staff
-- **Mô tả nghiệp vụ:** Cho phép khách hàng lựa chọn loại vé, số lượng vé, nhập thông tin liên hệ, thực hiện thanh toán trực tuyến qua cổng thanh toán VNPay và nhận mã booking.
-- **Tiền điều kiện (Pre-conditions):** Người dùng đã đăng nhập vào hệ thống và đang ở màn hình chi tiết sự kiện có mở bán vé.
-- **Hậu điều kiện (Post-conditions):** Đơn đặt vé (Booking) được tạo thành công với trạng thái ĐÃ THANH TOÁN (PAID), kho vé được trừ tương ứng, tạo mã vé điện tử và gửi thông báo/email xác nhận cho khách hàng.
+- **Tác nhân chính (Actor):** Customer
+- **Mô tả nghiệp vụ:** Khách hàng chọn loại vé và số lượng tại màn hình **Chọn loại vé tham dự** (`/customer/events/{eventId}/book`). Khi nhấn **Tiếp tục**, hệ thống tạo booking ở trạng thái **Chờ thanh toán** (PENDING) và giữ vé trong **5 phút**. Tại màn hình **Xác nhận & thanh toán** (`/customer/bookings/{bookingId}/checkout`), khách hàng kiểm tra thông tin rồi chuyển sang cổng **VNPay Sandbox**. Booking chỉ chuyển sang **Đã thanh toán** (PAID) và phát hành vé điện tử khi backend nhận IPN thành công từ VNPay. Booking có tổng tiền 0 ₫ (vé miễn phí) được xác nhận ngay, không qua VNPay.
+- **Tiền điều kiện (Pre-conditions):**
+  - Đã nạp `seeddata.sql`. Các sự kiện seed còn trong thời gian mở bán (ngày diễn ra được tính tương đối theo ngày nạp seed).
+  - Khách hàng đăng nhập bằng `demo20.customer1@example.test` / `EventHub@123`.
+  - Backend đã cấu hình `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` (môi trường VNPay Sandbox).
+- **Hậu điều kiện (Post-conditions):** Booking được lưu với trạng thái tương ứng (PENDING / PAID / EXPIRED). Kho vé (`remaining_quantity`) bị trừ khi giữ vé và được hoàn lại khi booking hết hạn. Khi thanh toán thành công, mỗi vé được phát hành kèm mã QR và hệ thống gửi email xác nhận.
+
+### Quy tắc nghiệp vụ được kiểm thử
+
+| Mã | Quy tắc | Nguồn |
+|:---|:---|:---|
+| BR1 | Phải chọn ít nhất 1 vé mới được tiếp tục | `SelectTicketsPage.tsx` |
+| BR2 | Số vé chọn của mỗi loại không vượt quá số vé còn lại | `SelectTicketsPage.tsx`, `BookingService` (`Not enough tickets available`) |
+| BR3 | Mỗi đơn hàng tối đa **100 vé** | `SelectTicketsPage.tsx` (`count >= 100`), `CreateBookingRequest` (`@Max(100)`) |
+| BR4 | Thời gian giữ vé là **5 phút** (`app.booking.hold-ttl=5m`) và không gia hạn khi tải lại trang | `application.properties`, `HoldNotice` |
+| BR5 | Thông tin người đặt vé lấy từ tài khoản, ở chế độ chỉ đọc | `BookingCheckoutPage.tsx` |
+| BR6 | Phương thức thanh toán duy nhất là VNPay Sandbox, không có bước chọn phương thức | `BookingCheckoutPage.tsx` |
+| BR7 | Phải tick xác nhận đã kiểm tra đơn hàng thì nút **Thanh toán qua VNPay** mới được bật | `BookingCheckoutPage.tsx` |
+| BR8 | Chỉ IPN hợp lệ từ VNPay mới xác nhận thanh toán; redirect trả về chỉ để hiển thị kết quả | `BookingService.processIpn / paymentReturn` |
+| BR9 | Giữ vé có khóa theo sự kiện, không bán vượt số vé còn lại khi nhiều người mua cùng lúc | `BookingService` (`lockEvent`) |
+
+### Dữ liệu thử nghiệm (seed `seeddata.sql`)
+
+| Sự kiện | Loại vé | Đơn giá | Số lượng phát hành |
+|:---|:---|---:|---:|
+| Đêm nhạc Thành phố lên đèn | Tiêu chuẩn | 350.000 ₫ | 120 |
+| | VIP | 700.000 ₫ | 60 |
+| | Early Bird | 280.000 ₫ | 80 |
+| Ngày hội Sách và Sống xanh | Tiêu chuẩn / VIP / Early Bird | 0 ₫ | 120 / 60 / 80 |
+
+> **Ghi chú tự động hóa:**
+> - VNPay Sandbox là hệ thống bên ngoài. Bộ test tự động không nhập thẻ trên trang VNPay. Thay vào đó, test lấy tham số từ URL thanh toán do EventHub tạo, gửi **IPN đã ký HMAC-SHA512** bằng `VNPAY_HASH_SECRET` tới `/api/payments/vnpay/ipn`, rồi mở **return URL** đã ký. Cách này kiểm tra đúng luồng xác thực chữ ký của backend mà không phát sinh giao dịch thật.
+> - Một số tiền điều kiện (số vé còn lại, hết thời gian giữ vé) được thiết lập trực tiếp trong CSDL. `DatabaseCleaner` khôi phục dữ liệu và tính lại kho vé sau mỗi test.
 
 ## 2. Danh Sách Test Cases Tổng Hợp
 
 | STT | Mã Test Case | Tên / Mục Tiêu Test Case | Phân Loại | Mức Độ Ưu Tiên |
 |:---:|:---|:---|:---|:---:|
 | 1 | **TC_UC07_01** | Đặt vé và thanh toán thành công qua VNPay với dữ liệu hợp lệ | Functional (Happy Path) | **High** |
-| 2 | **TC_UC07_02** | Đặt vé thất bại khi không chọn loại vé nào mà bấm Tiếp tục | Validation (Negative) | **High** |
-| 3 | **TC_UC07_03** | Chọn vé thất bại khi số lượng vé chọn vượt quá số lượng vé còn lại trong kho | Business Rule / Boundary | **High** |
-| 4 | **TC_UC07_04** | Giới hạn số lượng vé tối đa cho một đơn hàng (Max tickets per booking) | Business Rule / Boundary | **Medium** |
-| 5 | **TC_UC07_05** | Đặt vé thất bại khi không tick checkbox Đồng ý điều khoản | Validation (Negative) | **Medium** |
-| 6 | **TC_UC07_06** | Đặt vé thất bại khi để trống hoặc nhập sai định dạng thông tin người mua | Validation (Negative) | **Medium** |
-| 7 | **TC_UC07_07** | Đặt vé thất bại khi chưa chọn phương thức thanh toán | Validation (Negative) | **Medium** |
-| 8 | **TC_UC07_08** | Hủy thanh toán tại trang thanh toán VNPay | Functional (Alternative Flow) | **High** |
-| 9 | **TC_UC07_09** | Hết thời gian giữ chỗ (Countdown Timeout) trước khi thanh toán xong | Business Rule / Timeout | **High** |
-| 10 | **TC_UC07_10** | Kiểm tra tính toàn vẹn dữ liệu khi có nhiều người dùng đồng thời mua số vé cuối cùng (Concurrency / Race Condition) | Concurrency / Non-functional | **High** |
-| 11 | **TC_UC07_11** | Gửi Email xác nhận đặt vé thành công kèm mã vé điện tử | Integration | **High** |
-| 12 | **TC_UC07_12** | Kiểm tra tính chính xác của Tổng tiền khi chọn kết hợp nhiều loại vé | Functional / Calculation | **Medium** |
+| 2 | **TC_UC07_02** | Không thể tiếp tục khi chưa chọn loại vé nào | Validation (Negative) | **High** |
+| 3 | **TC_UC07_03** | Không thể chọn vượt quá số vé còn lại trong kho | Business Rule / Boundary | **High** |
+| 4 | **TC_UC07_04** | Giới hạn tối đa 100 vé cho một đơn hàng | Business Rule / Boundary | **Medium** |
+| 5 | **TC_UC07_05** | Không thể thanh toán khi chưa tick xác nhận kiểm tra đơn hàng | Validation (Negative) | **Medium** |
+| 6 | **TC_UC07_06** | Thông tin người đặt vé tự động lấy từ tài khoản và không cho chỉnh sửa | Functional / UI | **Medium** |
+| 7 | **TC_UC07_07** | Đặt vé miễn phí (0 ₫) được xác nhận ngay, không chuyển sang VNPay | Functional (Alternative Flow) | **Medium** |
+| 8 | **TC_UC07_08** | Hủy thanh toán tại cổng VNPay | Functional (Alternative Flow) | **High** |
+| 9 | **TC_UC07_09** | Hết thời gian giữ chỗ trước khi thanh toán | Business Rule / Timeout | **High** |
+| 10 | **TC_UC07_10** | Hai khách hàng cùng mua vé cuối cùng (Concurrency) | Concurrency / Integrity | **High** |
+| 11 | **TC_UC07_11** | Phát hành vé điện tử kèm QR và email xác nhận sau khi thanh toán thành công | Integration | **High** |
+| 12 | **TC_UC07_12** | Tổng tiền chính xác khi chọn kết hợp nhiều loại vé | Functional / Calculation | **Medium** |
 
 ---
 
@@ -39,186 +69,185 @@
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
 | **Phân loại kiểm thử** | Functional (Happy Path) |
 | **Mức độ ưu tiên** | **High** |
-| **Tiền điều kiện** | Đã đăng nhập tài khoản Customer, sự kiện 'ANH TRAI SAY HI - CONCEPT 5' còn vé A1 (100 vé) và B1 (200 vé). |
-| **Dữ liệu đầu vào (Test Data)** | Loại vé: 2 vé Tiêu chuẩn (350.000đ/vé)<br/>Tổng tiền: 700.000đ<br/>Họ và tên: 'Nguyễn Gia Bảo'<br/>SĐT: '0908000009'<br/>Email: 'seed.customer1@eventhub.local'<br/>Phương thức thanh toán: 'VNPAY' |
-| **Các bước thực hiện** | 1. Tại trang chi tiết sự kiện, nhấn 'Mua vé ngay'.<br/>2. Tại giao diện chọn vé, click nút '+' 2 lần ở vé A1 và 1 lần ở vé B1. Nhấn 'Tiếp tục'.<br/>3. Kiểm tra thông tin tóm tắt và đồng hồ đếm ngược giữ chỗ (15 phút). Điền thông tin người mua: Họ tên, SĐT, Email.<br/>4. Chọn phương thức thanh toán 'VNPAY', tick vào checkbox 'Đồng ý điều khoản đặt mua'. Nhấn 'Tiếp tục'.<br/>5. Hệ thống chuyển hướng sang cổng thanh toán VNPay hiển thị mã QR và số tiền 1.000.000đ.<br/>6. Thực hiện quét mã QR / giả lập thanh toán thành công trên VNPay sandbox. |
-| **Kết quả mong đợi** | VNPay callback về hệ thống EventHub thành công. Chuyển hướng đến màn hình kết quả Booking (#001), trạng thái 'Đã thanh toán', hiển thị đầy đủ thông tin: Mã booking, ngày đặt, sự kiện, loại vé (2 vé A1, 1 vé B1), tổng tiền 1.000.000đ. Kho vé A1 còn 98, vé B1 còn 199. |
+| **Tiền điều kiện** | Đã đăng nhập Customer. Sự kiện 'Đêm nhạc Thành phố lên đèn' còn ít nhất 2 vé Tiêu chuẩn và 1 vé VIP. |
+| **Dữ liệu đầu vào (Test Data)** | Sự kiện: 'Đêm nhạc Thành phố lên đèn'<br/>2 × Tiêu chuẩn (350.000 ₫) = 700.000 ₫<br/>1 × VIP (700.000 ₫) = 700.000 ₫<br/>Tổng tiền: **1.400.000 ₫**<br/>Kết quả VNPay: `vnp_ResponseCode=00`, `vnp_TransactionStatus=00` |
+| **Các bước thực hiện** | 1. Mở màn hình chọn vé của sự kiện.<br/>2. Nhấn '+' 2 lần ở vé Tiêu chuẩn và 1 lần ở vé VIP.<br/>3. Kiểm tra 'Tổng tiền tạm tính' = 1.400.000 ₫, nhấn 'Tiếp tục (3 vé)'.<br/>4. Tại màn hình 'Xác nhận & thanh toán', kiểm tra mã booking (EH-xxxxxx), đồng hồ giữ vé và 'Tổng thanh toán' = 1.400.000 ₫.<br/>5. Tick ô 'Tôi đã kiểm tra sự kiện, loại vé, số lượng và tổng tiền thanh toán.', nhấn 'Thanh toán qua VNPay'.<br/>6. Hệ thống chuyển hướng sang cổng VNPay Sandbox; VNPay gửi IPN thành công và chuyển trình duyệt về trang kết quả. |
+| **Kết quả mong đợi** | - Bước 6: URL thanh toán trỏ tới `sandbox.vnpayment.vn` với `vnp_Amount` = 140000000 (1.400.000 ₫ × 100).<br/>- Backend trả IPN `RspCode=00`.<br/>- Trang kết quả hiển thị 'Thanh toán thành công!' cùng nút 'Xem vé điện tử / QR'.<br/>- Booking có trạng thái PAID; phát hành đúng 3 vé.<br/>- Số vé còn lại của Tiêu chuẩn giảm 2, của VIP giảm 1 so với trước khi đặt. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated |
 
-### TC_UC07_02: Đặt vé thất bại khi không chọn loại vé nào mà bấm Tiếp tục
+### TC_UC07_02: Không thể tiếp tục khi chưa chọn loại vé nào
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_02` |
-| **Tên Test Case** | Đặt vé thất bại khi không chọn loại vé nào mà bấm Tiếp tục |
+| **Tên Test Case** | Không thể tiếp tục khi chưa chọn loại vé nào |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
 | **Phân loại kiểm thử** | Validation (Negative) |
 | **Mức độ ưu tiên** | **High** |
-| **Tiền điều kiện** | Đang ở màn hình Chọn vé. |
-| **Dữ liệu đầu vào (Test Data)** | Số lượng tất cả các loại vé = 0 |
-| **Các bước thực hiện** | 1. Mở màn hình chọn vé.<br/>2. Không bấm dấu '+' ở bất kỳ loại vé nào (Tổng số vé = 0).<br/>3. Nhấn 'Tiếp tục'. |
-| **Kết quả mong đợi** | Hệ thống chặn không cho sang bước tiếp theo, nút 'Tiếp tục' bị vô hiệu hóa hoặc hiển thị cảnh báo: 'Vui lòng chọn ít nhất 1 vé để tiếp tục'. |
+| **Tiền điều kiện** | Đã đăng nhập Customer, đang ở màn hình chọn vé của 'Đêm nhạc Thành phố lên đèn'. |
+| **Dữ liệu đầu vào (Test Data)** | Số lượng của mọi loại vé = 0 |
+| **Các bước thực hiện** | 1. Mở màn hình chọn vé.<br/>2. Không nhấn '+' ở bất kỳ loại vé nào.<br/>3. Quan sát nút 'Tiếp tục' và phần 'Tóm tắt đơn hàng tạm tính'. |
+| **Kết quả mong đợi** | - Nút hiển thị 'Tiếp tục (0 vé)' và bị vô hiệu hóa.<br/>- Hiển thị thông báo: 'Bạn chưa chọn vé. Vui lòng chọn ít nhất một vé để tiếp tục.'<br/>- 'Tổng tiền tạm tính' = 0 ₫.<br/>- Không có booking mới nào được tạo. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated |
 
-### TC_UC07_03: Chọn vé thất bại khi số lượng vé chọn vượt quá số lượng vé còn lại trong kho
+### TC_UC07_03: Không thể chọn vượt quá số vé còn lại trong kho
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_03` |
-| **Tên Test Case** | Chọn vé thất bại khi số lượng vé chọn vượt quá số lượng vé còn lại trong kho |
+| **Tên Test Case** | Không thể chọn vượt quá số vé còn lại trong kho |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
 | **Phân loại kiểm thử** | Business Rule / Boundary |
 | **Mức độ ưu tiên** | **High** |
-| **Tiền điều kiện** | Loại vé VIP chỉ còn lại 2 vé trong kho. |
-| **Dữ liệu đầu vào (Test Data)** | Click chọn 3 vé VIP |
-| **Các bước thực hiện** | 1. Tại loại vé VIP (số lượng còn lại: 2), nhấn nút '+' 3 lần. |
-| **Kết quả mong đợi** | Nút '+' bị disabled khi đạt số lượng tối đa 2 vé còn lại trong kho. Không thể tăng số lượng lên 3. |
+| **Tiền điều kiện** | Loại vé VIP của 'Đêm nhạc Thành phố lên đèn' chỉ còn **2** vé (thiết lập `remaining_quantity = 2` trong CSDL). |
+| **Dữ liệu đầu vào (Test Data)** | Nhấn '+' ở vé VIP 3 lần |
+| **Các bước thực hiện** | 1. Mở màn hình chọn vé.<br/>2. Kiểm tra nhãn của vé VIP.<br/>3. Nhấn '+' ở vé VIP 3 lần. |
+| **Kết quả mong đợi** | - Nhãn vé VIP hiển thị 'Còn 2 vé'.<br/>- Sau 2 lần nhấn, nút '+' của vé VIP bị vô hiệu hóa; số lượng VIP dừng ở **2**, không thể lên 3.<br/>- 'Tổng tiền tạm tính' = 1.400.000 ₫. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated |
 
-### TC_UC07_04: Giới hạn số lượng vé tối đa cho một đơn hàng (Max tickets per booking)
+### TC_UC07_04: Giới hạn tối đa 100 vé cho một đơn hàng
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_04` |
-| **Tên Test Case** | Giới hạn số lượng vé tối đa cho một đơn hàng (Max tickets per booking) |
+| **Tên Test Case** | Giới hạn tối đa 100 vé cho một đơn hàng |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
 | **Phân loại kiểm thử** | Business Rule / Boundary |
 | **Mức độ ưu tiên** | **Medium** |
-| **Tiền điều kiện** | Quy định hệ thống mỗi tài khoản chỉ được mua tối đa 10 vé/lần. |
-| **Dữ liệu đầu vào (Test Data)** | Cố gắng chọn tổng 11 vé |
-| **Các bước thực hiện** | 1. Chọn 10 vé loại thường.<br/>2. Cố gắng nhấn '+' thêm 1 vé nữa. |
-| **Kết quả mong đợi** | Hệ thống hiển thị cảnh báo: 'Mỗi đơn hàng chỉ được mua tối đa 10 vé'. |
+| **Tiền điều kiện** | Tổng số vé còn lại của 'Đêm nhạc Thành phố lên đèn' từ 101 vé trở lên. |
+| **Dữ liệu đầu vào (Test Data)** | Chọn lần lượt Tiêu chuẩn, VIP, Early Bird cho tới khi tổng đạt 100 vé, sau đó thử chọn thêm vé thứ 101 |
+| **Các bước thực hiện** | 1. Mở màn hình chọn vé.<br/>2. Nhấn '+' ở các loại vé cho tới khi tổng số vé = 100.<br/>3. Thử nhấn '+' ở các loại vé còn vé. |
+| **Kết quả mong đợi** | - Nút hiển thị 'Tiếp tục (100 vé)' và vẫn được bật.<br/>- Khi tổng đạt 100, nút '+' của **mọi** loại vé bị vô hiệu hóa; không thể chọn vé thứ 101. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated |
 
-### TC_UC07_05: Đặt vé thất bại khi không tick checkbox Đồng ý điều khoản
+### TC_UC07_05: Không thể thanh toán khi chưa tick xác nhận kiểm tra đơn hàng
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_05` |
-| **Tên Test Case** | Đặt vé thất bại khi không tick checkbox Đồng ý điều khoản |
+| **Tên Test Case** | Không thể thanh toán khi chưa tick xác nhận kiểm tra đơn hàng |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
 | **Phân loại kiểm thử** | Validation (Negative) |
 | **Mức độ ưu tiên** | **Medium** |
-| **Tiền điều kiện** | Đang ở màn hình Xác nhận thông tin đặt vé. |
-| **Dữ liệu đầu vào (Test Data)** | Đã điền thông tin cá nhân đầy đủ, phương thức VNPAY, nhưng chưa tick 'Đồng ý điều khoản' |
-| **Các bước thực hiện** | 1. Điền Họ tên, SĐT, Email hợp lệ.<br/>2. Chọn thanh toán VNPAY.<br/>3. Bỏ qua ô checkbox điều khoản.<br/>4. Nhấn 'Tiếp tục'. |
-| **Kết quả mong đợi** | Hệ thống không chuyển sang cổng thanh toán, hiển thị cảnh báo: 'Bạn cần đồng ý với các điều khoản của EventHub để tiếp tục'. |
+| **Tiền điều kiện** | Đã chọn 1 vé Tiêu chuẩn và đang ở màn hình 'Xác nhận & thanh toán' (booking PENDING). |
+| **Dữ liệu đầu vào (Test Data)** | Checkbox 'Tôi đã kiểm tra sự kiện, loại vé, số lượng và tổng tiền thanh toán.': chưa tick → tick → bỏ tick |
+| **Các bước thực hiện** | 1. Quan sát checkbox và nút 'Thanh toán qua VNPay' khi vừa mở trang.<br/>2. Tick checkbox.<br/>3. Bỏ tick checkbox. |
+| **Kết quả mong đợi** | - Bước 1: checkbox mặc định chưa tick, nút 'Thanh toán qua VNPay' bị vô hiệu hóa.<br/>- Bước 2: nút được bật.<br/>- Bước 3: nút bị vô hiệu hóa trở lại.<br/>- Trình duyệt vẫn ở trang checkout, không chuyển sang VNPay. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated |
 
-### TC_UC07_06: Đặt vé thất bại khi để trống hoặc nhập sai định dạng thông tin người mua
+### TC_UC07_06: Thông tin người đặt vé tự động lấy từ tài khoản và không cho chỉnh sửa
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_06` |
-| **Tên Test Case** | Đặt vé thất bại khi để trống hoặc nhập sai định dạng thông tin người mua |
+| **Tên Test Case** | Thông tin người đặt vé tự động lấy từ tài khoản và không cho chỉnh sửa |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
-| **Phân loại kiểm thử** | Validation (Negative) |
+| **Phân loại kiểm thử** | Functional / UI |
 | **Mức độ ưu tiên** | **Medium** |
-| **Tiền điều kiện** | Đang ở màn hình Xác nhận đặt vé. |
-| **Dữ liệu đầu vào (Test Data)** | Email: 'sai_email', SĐT: 'abc1234' |
-| **Các bước thực hiện** | 1. Nhập thông tin người mua sai định dạng.<br/>2. Nhấn 'Tiếp tục'. |
-| **Kết quả mong đợi** | Hệ thống hiển thị lỗi validation dưới từng ô nhập sai tương ứng. |
+| **Tiền điều kiện** | Đang ở màn hình 'Xác nhận & thanh toán' của booking vừa tạo. |
+| **Dữ liệu đầu vào (Test Data)** | Tài khoản: `demo20.customer1@example.test`<br/>Họ tên, số điện thoại: lấy từ bảng `users` |
+| **Các bước thực hiện** | 1. Quan sát mục '01 · Thông tin người đặt vé'.<br/>2. Thử gõ nội dung mới vào các ô Họ và tên, Số điện thoại, Email tài khoản.<br/>3. Quan sát mục '02 · Phương thức thanh toán'. |
+| **Kết quả mong đợi** | - Họ và tên, Số điện thoại, Email tài khoản hiển thị đúng thông tin tài khoản đang đăng nhập.<br/>- Cả 3 ô ở chế độ chỉ đọc (`readonly`); giá trị không đổi sau khi gõ.<br/>- Phương thức thanh toán hiển thị duy nhất 'Cổng thanh toán VNPay Sandbox', không có lựa chọn phương thức nào khác. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated |
 
-### TC_UC07_07: Đặt vé thất bại khi chưa chọn phương thức thanh toán
+### TC_UC07_07: Đặt vé miễn phí (0 ₫) được xác nhận ngay, không chuyển sang VNPay
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_07` |
-| **Tên Test Case** | Đặt vé thất bại khi chưa chọn phương thức thanh toán |
+| **Tên Test Case** | Đặt vé miễn phí (0 ₫) được xác nhận ngay, không chuyển sang VNPay |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
-| **Phân loại kiểm thử** | Validation (Negative) |
+| **Phân loại kiểm thử** | Functional (Alternative Flow) |
 | **Mức độ ưu tiên** | **Medium** |
-| **Tiền điều kiện** | Đang ở màn hình Xác nhận đặt vé. |
-| **Dữ liệu đầu vào (Test Data)** | Không chọn radio button phương thức thanh toán nào |
-| **Các bước thực hiện** | 1. Điền thông tin người mua, tick điều khoản.<br/>2. Không chọn phương thức thanh toán.<br/>3. Nhấn 'Tiếp tục'. |
-| **Kết quả mong đợi** | Hệ thống thông báo: 'Vui lòng chọn phương thức thanh toán'. |
+| **Tiền điều kiện** | Sự kiện miễn phí 'Ngày hội Sách và Sống xanh' còn vé Tiêu chuẩn. |
+| **Dữ liệu đầu vào (Test Data)** | 1 × Tiêu chuẩn (0 ₫) |
+| **Các bước thực hiện** | 1. Mở màn hình chọn vé của 'Ngày hội Sách và Sống xanh'.<br/>2. Chọn 1 vé Tiêu chuẩn, kiểm tra 'Tổng tiền tạm tính' = 0 ₫.<br/>3. Nhấn 'Tiếp tục (1 vé)'. |
+| **Kết quả mong đợi** | - Hệ thống không mở trang checkout, không chuyển sang VNPay; điều hướng tới `/customer/bookings/{id}?success=1`.<br/>- Hiển thị 'Đặt vé thành công!' và 'Vé miễn phí của bạn đã được phát hành...'; trạng thái 'Đã thanh toán'; có nút 'Xem vé điện tử / QR'.<br/>- Booking PAID với tổng tiền 0; phát hành 1 vé. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated |
 
-### TC_UC07_08: Hủy thanh toán tại trang thanh toán VNPay
+### TC_UC07_08: Hủy thanh toán tại cổng VNPay
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_08` |
-| **Tên Test Case** | Hủy thanh toán tại trang thanh toán VNPay |
+| **Tên Test Case** | Hủy thanh toán tại cổng VNPay |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
 | **Phân loại kiểm thử** | Functional (Alternative Flow) |
 | **Mức độ ưu tiên** | **High** |
-| **Tiền điều kiện** | Đang ở trang thanh toán VNPay. |
-| **Dữ liệu đầu vào (Test Data)** | N/A |
-| **Các bước thực hiện** | 1. Tại trang VNPay, nhấn nút 'Hủy thanh toán' hoặc 'Quay về website'. |
-| **Kết quả mong đợi** | Hệ thống nhận kết quả hủy giao dịch từ VNPay, điều hướng về màn hình chi tiết booking với trạng thái 'Đã hủy / Chưa thanh toán'. Vé tạm giữ được hoàn trả lại kho. |
+| **Tiền điều kiện** | Đã chọn 1 vé Tiêu chuẩn, tick xác nhận và nhấn 'Thanh toán qua VNPay'; thời gian giữ vé vẫn còn. |
+| **Dữ liệu đầu vào (Test Data)** | Kết quả VNPay khi khách hủy giao dịch: `vnp_ResponseCode=24`, `vnp_TransactionStatus=02` |
+| **Các bước thực hiện** | 1. Tại cổng VNPay, khách hàng nhấn 'Hủy thanh toán'.<br/>2. VNPay gửi IPN hủy và chuyển trình duyệt về trang kết quả của EventHub.<br/>3. Nhấn 'Xem chi tiết booking'. |
+| **Kết quả mong đợi** | - Trang kết quả hiển thị 'Thanh toán chưa hoàn tất' và 'Giao dịch đã bị hủy hoặc chưa thành công...', có nút 'Thử thanh toán lại'.<br/>- Booking vẫn ở trạng thái 'Chờ thanh toán', chi tiết booking có nút 'Tiếp tục thanh toán'; không phát hành vé nào.<br/>- Vé tiếp tục được giữ cho tới khi hết 5 phút (số vé còn lại không đổi), để khách có thể thanh toán lại. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated |
 
-### TC_UC07_09: Hết thời gian giữ chỗ (Countdown Timeout) trước khi thanh toán xong
+### TC_UC07_09: Hết thời gian giữ chỗ trước khi thanh toán
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_09` |
-| **Tên Test Case** | Hết thời gian giữ chỗ (Countdown Timeout) trước khi thanh toán xong |
+| **Tên Test Case** | Hết thời gian giữ chỗ trước khi thanh toán |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
 | **Phân loại kiểm thử** | Business Rule / Timeout |
 | **Mức độ ưu tiên** | **High** |
-| **Tiền điều kiện** | Khách hàng đang ở màn hình thanh toán, đồng hồ đếm ngược giữ chỗ 15 phút đếm về 00:00. |
-| **Dữ liệu đầu vào (Test Data)** | Thời gian chờ > 15 phút |
-| **Các bước thực hiện** | 1. Chọn vé và vào màn hình thanh toán.<br/>2. Chờ cho đến khi đồng hồ giữ chỗ đếm hết giờ (00:00).<br/>3. Cố gắng thực hiện thanh toán. |
-| **Kết quả mong đợi** | Hệ thống tự động hủy phiên giữ vé, hiển thị thông báo: 'Đã hết thời gian giữ chỗ. Vé của bạn đã được hoàn lại vào hệ thống. Vui lòng thực hiện đặt vé lại'. Toàn bộ số lượng vé được hoàn trả vào kho khả dụng. |
+| **Tiền điều kiện** | Đã chọn 1 vé Tiêu chuẩn và đang ở màn hình 'Xác nhận & thanh toán', chưa bắt đầu thanh toán. Job hết hạn booking đang bật (`app.booking.expiry-enabled=true`, chu kỳ 30 giây). |
+| **Dữ liệu đầu vào (Test Data)** | Thời hạn giữ vé (`bookings.expired_at`) được lùi về quá khứ để mô phỏng việc chờ quá 5 phút |
+| **Các bước thực hiện** | 1. Ghi nhận số vé Tiêu chuẩn còn lại sau khi giữ vé.<br/>2. Chờ tới khi hết thời gian giữ vé.<br/>3. Tick xác nhận và thử nhấn 'Thanh toán qua VNPay'.<br/>4. Chờ hệ thống cập nhật trạng thái booking. |
+| **Kết quả mong đợi** | - Đồng hồ hiển thị '00:00' với nội dung 'Đã hết thời gian thanh toán'.<br/>- Nút 'Thanh toán qua VNPay' bị vô hiệu hóa kể cả khi đã tick xác nhận.<br/>- Booking chuyển sang 'Hết hạn' (EXPIRED); xuất hiện nút 'Chọn vé lại'.<br/>- Vé đã giữ được hoàn trả: số vé Tiêu chuẩn còn lại tăng thêm 1. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated |
 
-### TC_UC07_10: Kiểm tra tính toàn vẹn dữ liệu khi có nhiều người dùng đồng thời mua số vé cuối cùng (Concurrency / Race Condition)
+### TC_UC07_10: Hai khách hàng cùng mua vé cuối cùng (Concurrency)
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_10` |
-| **Tên Test Case** | Kiểm tra tính toàn vẹn dữ liệu khi có nhiều người dùng đồng thời mua số vé cuối cùng (Concurrency / Race Condition) |
+| **Tên Test Case** | Hai khách hàng cùng mua vé cuối cùng (Concurrency) |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
-| **Phân loại kiểm thử** | Concurrency / Non-functional |
+| **Phân loại kiểm thử** | Concurrency / Integrity |
 | **Mức độ ưu tiên** | **High** |
-| **Tiền điều kiện** | Kho vé A1 chỉ còn đúng 1 vé cuối cùng. Hai người dùng User A và User B cùng chọn vé này và ấn Mua cùng thời điểm. |
-| **Dữ liệu đầu vào (Test Data)** | Số lượng vé còn lại: 1 |
-| **Các bước thực hiện** | 1. User A và User B cùng mở trang mua vé.<br/>2. Cả 2 cùng chọn 1 vé A1 và nhấn Tiếp tục giữ chỗ đồng thời. |
-| **Kết quả mong đợi** | Chỉ 1 người dùng giữ chỗ thành công (User A). Người dùng còn lại (User B) nhận thông báo: 'Loại vé này vừa hết, vui lòng chọn loại vé khác'. Không xảy ra hiện tượng overselling (kho vé không bị âm). |
+| **Tiền điều kiện** | Loại vé VIP của 'Đêm nhạc Thành phố lên đèn' chỉ còn **1** vé. Hai trình duyệt độc lập: User A `demo20.customer1@example.test`, User B `demo20.customer2@example.test`. |
+| **Dữ liệu đầu vào (Test Data)** | Mỗi người chọn 1 vé VIP |
+| **Các bước thực hiện** | 1. User B mở màn hình chọn vé (VIP hiển thị 'Còn 1 vé') và chọn 1 vé VIP, chưa nhấn Tiếp tục.<br/>2. User A ở trình duyệt khác chọn 1 vé VIP và nhấn 'Tiếp tục' trước.<br/>3. User B nhấn 'Tiếp tục (1 vé)' trên trang đã mở từ trước. |
+| **Kết quả mong đợi** | - User A giữ vé thành công và vào trang 'Xác nhận & thanh toán'.<br/>- User B nhận thông báo lỗi: 'Số vé còn lại không đủ. Vui lòng chọn lại số lượng.'; trang tự tải lại, vé VIP hiển thị 'Đã hết vé'.<br/>- User B không có booking mới; số vé VIP còn lại = 0, không bị âm (không overselling). |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated |
 
-### TC_UC07_11: Gửi Email xác nhận đặt vé thành công kèm mã vé điện tử
+### TC_UC07_11: Phát hành vé điện tử kèm QR và email xác nhận sau khi thanh toán thành công
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_11` |
-| **Tên Test Case** | Gửi Email xác nhận đặt vé thành công kèm mã vé điện tử |
+| **Tên Test Case** | Phát hành vé điện tử kèm QR và email xác nhận sau khi thanh toán thành công |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
 | **Phân loại kiểm thử** | Integration |
 | **Mức độ ưu tiên** | **High** |
-| **Tiền điều kiện** | Thanh toán thành công đơn hàng. |
-| **Dữ liệu đầu vào (Test Data)** | Email người mua: 'seed.customer1@eventhub.local' |
-| **Các bước thực hiện** | 1. Hoàn tất thanh toán đơn hàng.<br/>2. Kiểm tra hộp thư đến của email 'seed.customer1@eventhub.local'. |
-| **Kết quả mong đợi** | Khách hàng nhận được email tự động từ EventHub chứa thông tin xác nhận: Mã booking, Tên sự kiện, Thời gian, Địa điểm, Danh sách vé và mã QR code để check-in. |
+| **Tiền điều kiện** | Đặt 2 vé Tiêu chuẩn và thanh toán thành công qua VNPay (IPN `00`). Backend bật `app.payment-email.enabled=true` và đã cấu hình SMTP. |
+| **Dữ liệu đầu vào (Test Data)** | 2 × Tiêu chuẩn (350.000 ₫), email người mua: `demo20.customer1@example.test` |
+| **Các bước thực hiện** | 1. Hoàn tất thanh toán.<br/>2. Tại trang kết quả, nhấn 'Xem vé điện tử / QR'.<br/>3. Kiểm tra hộp thư của email người mua. |
+| **Kết quả mong đợi** | - Mở trang vé điện tử của booking, hiển thị **2** vé, mỗi vé có mã QR riêng ('QUÉT MÃ ĐỂ VÀO CỔNG').<br/>- CSDL có 2 vé với mã vé và `qr_token` khác nhau.<br/>- Email tiêu đề 'EventHub \| Thanh toán thành công cho đơn #{bookingId}' gồm: mã đơn, tên sự kiện, số tiền 700.000 VND, mã giao dịch VNPay, thời gian thanh toán và link 'Xem vé điện tử'. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
+| **Trạng thái** | Ready - Automated (phần vé/QR); kiểm tra hộp thư thực hiện thủ công |
 
-### TC_UC07_12: Kiểm tra tính chính xác của Tổng tiền khi chọn kết hợp nhiều loại vé
+### TC_UC07_12: Tổng tiền chính xác khi chọn kết hợp nhiều loại vé
 
 | Thuộc tính | Chi tiết |
 |:---|:---|
 | **Mã Test Case** | `TC_UC07_12` |
-| **Tên Test Case** | Kiểm tra tính chính xác của Tổng tiền khi chọn kết hợp nhiều loại vé |
+| **Tên Test Case** | Tổng tiền chính xác khi chọn kết hợp nhiều loại vé |
 | **Use Case liên quan** | UC07 - Đặt vé và thanh toán (Book ticket & Payment) |
 | **Phân loại kiểm thử** | Functional / Calculation |
 | **Mức độ ưu tiên** | **Medium** |
-| **Tiền điều kiện** | Vé A1: 300.000đ, Vé B1: 400.000đ, Vé C1: 1.000.000đ. |
-| **Dữ liệu đầu vào (Test Data)** | Chọn: 3 vé A1 (900.000đ) + 2 vé B1 (800.000đ) + 1 vé C1 (1.000.000đ) |
-| **Các bước thực hiện** | 1. Tăng số lượng vé A1 lên 3, B1 lên 2, C1 lên 1.<br/>2. Quan sát ô 'Tổng số lượng vé' và 'Tổng tiền'. |
-| **Kết quả mong đợi** | Tổng số vé hiển thị chính xác là 6 vé. Tổng tiền tính toán đúng = 900.000 + 800.000 + 1.000.000 = 2.700.000đ. |
+| **Tiền điều kiện** | 'Đêm nhạc Thành phố lên đèn' còn đủ vé: Tiêu chuẩn 350.000 ₫, VIP 700.000 ₫, Early Bird 280.000 ₫. |
+| **Dữ liệu đầu vào (Test Data)** | 3 × Tiêu chuẩn = 1.050.000 ₫<br/>2 × VIP = 1.400.000 ₫<br/>1 × Early Bird = 280.000 ₫ |
+| **Các bước thực hiện** | 1. Tăng số lượng: Tiêu chuẩn = 3, VIP = 2, Early Bird = 1.<br/>2. Quan sát từng dòng trong 'Tóm tắt đơn hàng tạm tính' và 'Tổng tiền tạm tính'.<br/>3. Nhấn 'Tiếp tục (6 vé)' và quan sát 'Tổng thanh toán' tại trang checkout. |
+| **Kết quả mong đợi** | - Các dòng tạm tính: '3 × Tiêu chuẩn' 1.050.000 ₫, '2 × VIP' 1.400.000 ₫, '1 × Early Bird' 280.000 ₫.<br/>- Nút hiển thị 'Tiếp tục (6 vé)'; 'Tổng tiền tạm tính' = **2.730.000 ₫**.<br/>- 'Tổng thanh toán' tại checkout (giá do backend xác nhận) cũng bằng 2.730.000 ₫. |
 | **Kết quả thực tế** | *(Chờ thực thi kiểm thử)* |
-| **Trạng thái** | Ready (Sẵn sàng kiểm thử) |
-
+| **Trạng thái** | Ready - Automated |

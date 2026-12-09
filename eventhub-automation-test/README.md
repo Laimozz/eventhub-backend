@@ -63,16 +63,16 @@ eventhub-automation-test/
             ├── BaseTest.java                 # Khởi tạo browser, chụp ảnh khi fail, rollback DB
             └── tests/                        # 177 TEST CASE ĐỘC LẬP
                 ├── CheckEnvironmentTest.java
-                ├── uc01_register/            # 8 Test Cases
-                ├── uc02_login/               # 8 Test Cases
+                ├── uc01_register/            # 10 Test Cases
+                ├── uc02_login/               # 10 Test Cases
                 ├── uc03_logout/              # 5 Test Cases
                 ├── uc04_profile/             # 8 Test Cases
-                ├── uc05_search/              # 7 Test Cases
-                ├── uc06_filter/              # 8 Test Cases
+                ├── uc05_change_password/     # 10 Test Cases
+                ├── uc06_notifications/       # 6 Test Cases
                 ├── uc07_booking/             # 9 Test Cases
                 ├── uc08_bookings/            # 7 Test Cases
                 ├── uc09_tickets/             # 6 Test Cases
-                ├── uc10_notifications/       # 6 Test Cases
+                ├── uc10_filter/              # 8 Test Cases
                 ├── uc11_ai_chat/             # 8 Test Cases
                 ├── uc12_create_event/        # 9 Test Cases
                 ├── uc13_staff_dispatch/      # 6 Test Cases
@@ -87,7 +87,7 @@ eventhub-automation-test/
                 ├── uc22_organizer_reports/   # 4 Test Cases
                 ├── uc23_edit_event/          # 3 Test Cases
                 ├── uc24_admin_dashboard/     # 2 Test Cases
-                └── uc25_change_password/     # 10 Test Cases
+                └── uc25_search/              # 7 Test Cases
 ```
 
 ---
@@ -135,3 +135,11 @@ cd e:\Coding\Do_an\Code\eventhub-automation-test
 ```
 
 > **Lưu ý:** Cú pháp Maven truyền thống (như `.\mvnw test -Dtest=TC_UC02_01_LoginCustomerSuccessTest`) vẫn hoạt động bình thường. Lưu ý **UC11 (Chat với AI)** được loại trừ theo yêu cầu đồ án.
+
+### Điều kiện chạy UC07 (Đặt vé thanh toán)
+
+- Cần chạy đồng thời Frontend (`base.url`), Backend (`api.base.url`, mặc định `http://localhost:8080`) và PostgreSQL (`db.url`), với dữ liệu từ `seeddata.sql` nạp chưa quá 2 tuần (ngày diễn ra của sự kiện seed tính theo ngày nạp). Nếu sự kiện đã quá hạn bán vé, test sẽ **SKIP** kèm lý do.
+- TC_UC07_01, 08, 11 giả lập callback VNPay (IPN và return URL đã ký HMAC-SHA512), không nhập thẻ trên trang sandbox. Bộ test lấy `VNPAY_HASH_SECRET` theo thứ tự: `-Dvnpay.hash.secret=...`, biến môi trường `VNPAY_HASH_SECRET`, file `.env` của backend (`vnpay.env.file`, mặc định `../.env`). **Không** ghi secret vào `config.properties`.
+- TC_UC07_10 mở thêm một trình duyệt cho tài khoản thứ hai (`second.customer.email`, mặc định `demo20.customer2@example.test`).
+- TC_UC07_09 chờ job hết hạn booking của backend (chu kỳ 30 giây), nên chạy mất khoảng 1–2 phút.
+- Sau mỗi test, `DatabaseCleaner` xóa booking phát sinh và tính lại kho vé (`ticket_types.reserved_quantity` / `remaining_quantity`).

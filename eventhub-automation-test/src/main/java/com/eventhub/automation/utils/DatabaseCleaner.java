@@ -141,8 +141,10 @@ public class DatabaseCleaner {
                         """, snapshot.maxEventStaffId(), snapshot.maxEventId(), snapshot.maxUserId(),
                         snapshot.maxUserId());
 
-                executeUpdate(conn, "DELETE FROM user_event_interactions WHERE users_id > ? OR events_id > ?",
-                        snapshot.maxUserId(), snapshot.maxEventId());
+                if (tableExists(conn, "user_event_interactions")) {
+                    executeUpdate(conn, "DELETE FROM user_event_interactions WHERE users_id > ? OR events_id > ?",
+                            snapshot.maxUserId(), snapshot.maxEventId());
+                }
 
                 // 6. Delete events
                 executeUpdate(conn, "DELETE FROM events WHERE id > ? OR organizer_id > ?",
@@ -168,18 +170,28 @@ public class DatabaseCleaner {
                 // 9. Delete organizer wallets for new test organizers
                 executeUpdate(conn, "DELETE FROM organizer_wallets WHERE organizer_id > ?", snapshot.maxUserId());
 
-                // 10. Delete refresh tokens & notifications
-                executeUpdate(conn, "DELETE FROM refresh_tokens WHERE users_id > ?", snapshot.maxUserId());
-                executeUpdate(conn, "DELETE FROM notifications WHERE id > ? OR users_id > ?",
+                // 10. Delete refresh tokens, password history & notifications (including lingering auto_%/testuser% users)
+                String orphanTestUsersSubquery = "(SELECT id FROM users WHERE (email LIKE 'auto_%' OR email LIKE 'testuser%') AND email <> 'nguyennam61yb@gmail.com')";
+                executeUpdate(conn, "DELETE FROM refresh_tokens WHERE users_id > ? OR users_id IN " + orphanTestUsersSubquery,
+                        snapshot.maxUserId());
+                if (tableExists(conn, "last_change_passwords")) {
+                    executeUpdate(conn, "DELETE FROM last_change_passwords WHERE users_id > ? OR users_id IN " + orphanTestUsersSubquery,
+                            snapshot.maxUserId());
+                }
+                executeUpdate(conn, "DELETE FROM notifications WHERE id > ? OR users_id > ? OR users_id IN " + orphanTestUsersSubquery,
                         snapshot.maxNotificationId(), snapshot.maxUserId());
 
                 // 11. Delete AI logs & conversations for new users
                 executeUpdate(conn, """
                         DELETE FROM ai_messages
-                        WHERE ai_conversations_id IN (SELECT id FROM ai_conversations WHERE users_id > ?)
-                        """, snapshot.maxUserId());
-                executeUpdate(conn, "DELETE FROM ai_conversations WHERE users_id > ?", snapshot.maxUserId());
-                executeUpdate(conn, "DELETE FROM user_ai_sync_logs WHERE users_id > ?", snapshot.maxUserId());
+                        WHERE ai_conversations_id IN (SELECT id FROM ai_conversations WHERE users_id > ? OR users_id IN """ + orphanTestUsersSubquery + ")",
+                        snapshot.maxUserId());
+                executeUpdate(conn, "DELETE FROM ai_conversations WHERE users_id > ? OR users_id IN " + orphanTestUsersSubquery,
+                        snapshot.maxUserId());
+                if (tableExists(conn, "user_ai_sync_logs")) {
+                    executeUpdate(conn, "DELETE FROM user_ai_sync_logs WHERE users_id > ? OR users_id IN " + orphanTestUsersSubquery,
+                            snapshot.maxUserId());
+                }
 
                 // 12. Delete new users created during test (safely preserve dev user
                 // nguyennam61yb@gmail.com)
@@ -208,7 +220,27 @@ public class DatabaseCleaner {
                         WHERE email = 'seed.customer1@eventhub.local'
                         """);
 
-                // 13b. Restore default test password (EventHub@123) for all seeded test users
+                // 13b. Restore default test password (EventHub@123) and clear password history for all seeded test users
+                executeUpdate(conn, """
+                        DELETE FROM last_change_passwords
+                        WHERE users_id IN (
+                            SELECT id FROM users
+                            WHERE email IN (
+                                'vol.customer1@eventhub.test',
+                                'seed.customer1@eventhub.local',
+                                'demo20.customer1@example.test',
+                                'vol.organizer1@eventhub.test',
+                                'seed.organizer1@eventhub.local',
+                                'demo20.organizer1@example.test',
+                                'vol.staff1@eventhub.test',
+                                'seed.staff1@eventhub.local',
+                                'demo20.staff1@example.test',
+                                'seed.admin@eventhub.local',
+                                'demo20.admin@example.test'
+                            )
+                        )
+                        """);
+
                 executeUpdate(conn, """
                         UPDATE users
                         SET password = '$2a$12$hweuGtSsNY/7tUFke/kHwuThHy/H/5qu9mC8o6U5Ds6gqFui..J9.'
@@ -236,7 +268,8 @@ public class DatabaseCleaner {
                             'vol.customer37@eventhub.test',
                             'vol.customer38@eventhub.test',
                             'vol.customer39@eventhub.test',
-                            'vol.customer40@eventhub.test'
+                            'vol.customer40@eventhub.test',
+                            'demo20.customer12@example.test'
                         ) AND status <> 'LOCKED'
                         """);
 
@@ -251,7 +284,11 @@ public class DatabaseCleaner {
                             'vol.customer1@eventhub.test',
                             'vol.organizer1@eventhub.test',
                             'vol.staff1@eventhub.test',
-                            'seed.admin@eventhub.local'
+                            'seed.admin@eventhub.local',
+                            'demo20.customer1@example.test',
+                            'demo20.organizer1@example.test',
+                            'demo20.staff1@example.test',
+                            'demo20.admin@example.test'
                         ) AND status <> 'ACTIVE'
                         """);
 
@@ -278,6 +315,26 @@ public class DatabaseCleaner {
                           AND status <> 'PENDING'
                         """);
 
+                // 18. Recompute ticket inventory from the remaining bookings. Deleting test bookings
+                // does not release their seats, and booking tests may override remaining_quantity.
+                // Same derivation as seeddata.sql: PENDING holds seats, PENDING/PAID consume them.
+                executeUpdate(conn, """
+                        UPDATE ticket_types tt
+                        SET reserved_quantity = s.reserved,
+                            remaining_quantity = tt.quantity - s.sold
+                        FROM (
+                            SELECT t.id,
+                                   COALESCE(SUM(bi.quantity) FILTER (WHERE b.status = 'PENDING'), 0) AS reserved,
+                                   COALESCE(SUM(bi.quantity) FILTER (WHERE b.status IN ('PENDING', 'PAID')), 0) AS sold
+                            FROM ticket_types t
+                            LEFT JOIN booking_items bi ON bi.ticket_types_id = t.id
+                            LEFT JOIN bookings b ON b.id = bi.bookings_id
+                            GROUP BY t.id
+                        ) s
+                        WHERE s.id = tt.id
+                          AND (tt.reserved_quantity <> s.reserved OR tt.remaining_quantity <> tt.quantity - s.sold)
+                        """);
+
                 conn.commit();
                 logger.info("Database rollback to snapshot completed successfully.");
             } catch (Exception e) {
@@ -301,6 +358,26 @@ public class DatabaseCleaner {
         }
         try (Connection conn = getConnection()) {
             executeUpdate(conn, """
+                    DELETE FROM last_change_passwords
+                    WHERE users_id IN (
+                        SELECT id FROM users
+                        WHERE email IN (
+                            'vol.customer1@eventhub.test',
+                            'seed.customer1@eventhub.local',
+                            'demo20.customer1@example.test',
+                            'vol.organizer1@eventhub.test',
+                            'seed.organizer1@eventhub.local',
+                            'demo20.organizer1@example.test',
+                            'vol.staff1@eventhub.test',
+                            'seed.staff1@eventhub.local',
+                            'demo20.staff1@example.test',
+                            'seed.admin@eventhub.local',
+                            'demo20.admin@example.test'
+                        )
+                    )
+                    """);
+
+            executeUpdate(conn, """
                     UPDATE users
                     SET password = '$2a$12$hweuGtSsNY/7tUFke/kHwuThHy/H/5qu9mC8o6U5Ds6gqFui..J9.'
                     WHERE email IN (
@@ -319,6 +396,52 @@ public class DatabaseCleaner {
                     """);
         } catch (Exception e) {
             logger.warn("Could not reset user passwords: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Inserts a historical password record into {@code last_change_passwords} backdated by
+     * {@code daysAgo} days and verifies the persisted record by querying
+     * {@code SELECT * FROM last_change_passwords lcp ...}.
+     *
+     * @return {@code true} if the backdated record exists in {@code last_change_passwords}.
+     */
+    public static boolean insertExpiredPasswordHistory(String email, String passwordHash, int daysAgo) {
+        try (Connection conn = getConnection()) {
+            Integer userId = null;
+            try (PreparedStatement findStmt = conn.prepareStatement(
+                    "SELECT id FROM users WHERE LOWER(email) = LOWER(?)")) {
+                findStmt.setString(1, email);
+                try (ResultSet rs = findStmt.executeQuery()) {
+                    if (rs.next()) {
+                        userId = rs.getInt("id");
+                    }
+                }
+            }
+            if (userId == null) {
+                throw new IllegalStateException("User not found for password history setup: " + email);
+            }
+
+            executeUpdate(conn, """
+                    INSERT INTO last_change_passwords (users_id, password_hash, changed_at)
+                    VALUES (?, ?, (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => ?))
+                    """, userId, passwordHash, daysAgo);
+
+            try (PreparedStatement verifyStmt = conn.prepareStatement("""
+                    SELECT *
+                    FROM last_change_passwords lcp
+                    WHERE lcp.users_id = ?
+                      AND lcp.password_hash = ?
+                      AND lcp.changed_at < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => 45)
+                    """)) {
+                verifyStmt.setInt(1, userId);
+                verifyStmt.setString(2, passwordHash);
+                try (ResultSet rs = verifyStmt.executeQuery()) {
+                    return rs.next();
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to insert/verify expired password history for " + email, e);
         }
     }
 
@@ -350,6 +473,15 @@ public class DatabaseCleaner {
             logger.warn("Could not query max id for {}: {}", table, e.getMessage());
         }
         return 0;
+    }
+
+    private static boolean tableExists(Connection conn, String tableName) throws SQLException {
+        try (PreparedStatement pstmt = conn.prepareStatement("SELECT to_regclass(?) IS NOT NULL")) {
+            pstmt.setString(1, "public." + tableName);
+            try (ResultSet rs = pstmt.executeQuery()) {
+                return rs.next() && rs.getBoolean(1);
+            }
+        }
     }
 
     private static void executeUpdate(Connection conn, String sql, Object... params) throws SQLException {

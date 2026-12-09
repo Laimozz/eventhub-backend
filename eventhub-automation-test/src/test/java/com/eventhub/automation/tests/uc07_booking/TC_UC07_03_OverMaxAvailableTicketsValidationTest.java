@@ -1,29 +1,31 @@
 package com.eventhub.automation.tests.uc07_booking;
 
-import com.eventhub.automation.BaseTest;
-import com.eventhub.automation.config.ConfigurationManager;
-import com.eventhub.automation.pages.LoginPage;
 import com.eventhub.automation.pages.SelectTicketsPage;
+import com.eventhub.automation.utils.BookingTestData;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
-public class TC_UC07_03_OverMaxAvailableTicketsValidationTest extends BaseTest {
+import static com.eventhub.automation.utils.BookingTestData.CONCERT_EVENT;
+import static com.eventhub.automation.utils.BookingTestData.VIP;
 
-    @Test(description = "TC_UC07_03: Kiểm tra nút tăng vé bị vô hiệu hóa khi đạt số lượng vé tối đa còn lại hoặc giới hạn 100 vé")
+public class TC_UC07_03_OverMaxAvailableTicketsValidationTest extends BookingTestSupport {
+
+    @Test(description = "TC_UC07_03: Không thể chọn vượt quá số vé còn lại trong kho")
     public void testOverMaxAvailableTicketsValidation() {
-        new LoginPage(getDriver()).open().login(
-                ConfigurationManager.getCustomerEmail(),
-                ConfigurationManager.getCustomerPassword()
-        );
+        int eventId = BookingTestData.findBookableEventId(CONCERT_EVENT);
+        int vipId = BookingTestData.findTicketTypeId(eventId, VIP);
+        BookingTestData.setRemainingQuantity(vipId, 2);
+        Assert.assertEquals(BookingTestData.getRemainingQuantity(vipId), 2, "Tiền điều kiện: vé VIP còn 2");
 
-        SelectTicketsPage selectTicketsPage = new SelectTicketsPage(getDriver()).open(41);
+        loginAsCustomer();
+        SelectTicketsPage selectPage = new SelectTicketsPage(getDriver()).open(eventId);
+        Assert.assertEquals(selectPage.getAvailabilityBadge(VIP), "Còn 2 vé", "Nhãn số vé còn lại của VIP");
 
-        // Bấm tăng số lượng vé nhiều lần (tối đa cho phép trên hệ thống)
-        selectTicketsPage.increaseFirstTicket(105);
+        int clicks = selectPage.increase(VIP, 3);
 
-        // Khi đạt số lượng vé tối đa hoặc còn lại trong kho, nút Tăng phải bị disable
-        Assert.assertFalse(selectTicketsPage.isFirstTicketIncreaseButtonEnabled(),
-                "Nút tăng vé phải bị vô hiệu hóa khi đạt ngưỡng số lượng tối đa cho phép");
+        Assert.assertEquals(clicks, 2, "Chỉ nhấn '+' thành công 2 lần");
+        Assert.assertEquals(selectPage.getQuantity(VIP), 2, "Số lượng VIP phải dừng ở 2");
+        Assert.assertFalse(selectPage.isIncreaseEnabled(VIP), "Nút '+' của VIP phải bị vô hiệu hóa khi đạt số vé còn lại");
+        Assert.assertEquals(selectPage.getTotalAmount(), 2 * 700_000L, "Tổng tiền tạm tính");
     }
 }
-

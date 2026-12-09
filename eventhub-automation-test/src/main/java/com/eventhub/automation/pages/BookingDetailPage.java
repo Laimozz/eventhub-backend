@@ -34,5 +34,32 @@ public class BookingDetailPage extends BasePage {
     public void clickBackToEvent() {
         click(linkBackToEvent);
     }
+
+    private final By freeBookingSuccessTitle = By.xpath("//div[contains(@class, 'successHero')]/h1[normalize-space()='Đặt vé thành công!']");
+    private final By freeBookingSuccessMessage = By.xpath("//div[contains(@class, 'successHero')]/p");
+    private final By bookingStatusBadge = By.xpath("//div[contains(@class, 'actions')]/span[contains(@class, 'badge')]");
+    private final By continuePaymentLink = By.xpath("//a[normalize-space()='Tiếp tục thanh toán']");
+
+    public BookingDetailPage waitUntilLoaded() {
+        waitForVisibility(pageTitle);
+        waitForVisibility(bookingStatusBadge);
+        return this;
+    }
+
+    public String getBookingStatusText() {
+        return getText(bookingStatusBadge);
+    }
+
+    public boolean isFreeBookingSuccessDisplayed() {
+        return isDisplayed(freeBookingSuccessTitle);
+    }
+
+    public String getFreeBookingSuccessMessage() {
+        return getText(freeBookingSuccessMessage);
+    }
+
+    public boolean isContinuePaymentLinkDisplayed() {
+        return isDisplayed(continuePaymentLink);
+    }
 }
 

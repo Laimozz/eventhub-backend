@@ -4,16 +4,15 @@ import com.eventhub.automation.config.ConfigurationManager;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
-import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 public class ChangePasswordPage extends BasePage {
 
-    // Locators for navigating from Profile page
-    private final By btnEditProfile = By.xpath("//button[contains(., 'Chỉnh sửa thông tin cá nhân')]");
-    private final By btnChangePassword = By.xpath("//button[contains(., 'Thay đổi') or contains(., 'Đổi mật khẩu')]");
-
-    // Form inputs & elements
     private final By currentPasswordInput = By.id("currentPassword");
     private final By newPasswordInput = By.id("newPassword");
     private final By confirmPasswordInput = By.id("confirmPassword");
@@ -30,6 +29,10 @@ public class ChangePasswordPage extends BasePage {
 
     public ChangePasswordPage open() {
         open(ConfigurationManager.getBaseUrl() + "/customer/profile?mode=CHANGE_PASSWORD");
+        return waitUntilLoaded();
+    }
+
+    public ChangePasswordPage waitUntilLoaded() {
         waitForVisibility(currentPasswordInput);
         return this;
     }
@@ -71,50 +74,136 @@ public class ChangePasswordPage extends BasePage {
         return waitForToastOrError();
     }
 
-    public boolean waitForToastOrError() {
+    /**
+     * Chờ kết quả sau khi bấm xác nhận đổi mật khẩu (không bị chặn bởi implicit.wait).
+     * Trả về "SUCCESS", "ERROR" hoặc "NONE".
+     */
+    public String waitForOutcome() {
         try {
-            WebDriverWait shortWait = new WebDriverWait(driver, java.time.Duration.ofSeconds(10));
+            driver.manage().timeouts().implicitlyWait(Duration.ZERO);
+            WebDriverWait shortWait = new WebDriverWait(driver, Duration.ofSeconds(10), Duration.ofMillis(100));
             return shortWait.until(d -> {
-                try {
-                    WebElement toast = d.findElement(toastContainer);
-                    if (toast != null && toast.isDisplayed()) {
-                        return true;
-                    }
-                } catch (Exception ignored) {
+                if (hasDisplayedElementFast(d, fieldErrorTexts)) {
+                    return "ERROR";
                 }
-                try {
-                    WebElement fieldErr = d.findElement(fieldErrorTexts);
-                    if (fieldErr != null && fieldErr.isDisplayed()) {
-                        return true;
+
+                String title = getDisplayedTextFast(d, toastTitle).toLowerCase(Locale.ROOT);
+                if (!title.isEmpty()) {
+                    if (title.contains("thất bại")) {
+                        return "ERROR";
                     }
-                } catch (Exception ignored) {
+                    if (title.contains("thành công")) {
+                        return "SUCCESS";
+                    }
                 }
-                return false;
+
+                if (hasDisplayedElementFast(d, toastContainer)) {
+                    if (hasDisplayedElementFast(d, By.cssSelector("div[class*='toastIconCircle'][class*='error']"))) {
+                        return "ERROR";
+                    }
+                    if (hasDisplayedElementFast(d, By.cssSelector("div[class*='toastIconCircle'][class*='success']"))) {
+                        return "SUCCESS";
+                    }
+                }
+
+                boolean exitedChangePasswordMode = !d.getCurrentUrl().contains("mode=CHANGE_PASSWORD")
+                        && d.findElements(currentPasswordInput).isEmpty();
+                if (exitedChangePasswordMode) {
+                    return "SUCCESS";
+                }
+                return null;
             });
         } catch (Exception e) {
-            return false;
+            return "NONE";
+        } finally {
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(ConfigurationManager.getImplicitWait()));
+        }
+    }
+
+    public boolean waitForSuccessToast() {
+        return "SUCCESS".equals(waitForOutcome());
+    }
+
+    public boolean waitForErrorResponse() {
+        return "ERROR".equals(waitForOutcome());
+    }
+
+    public boolean waitForToastOrError() {
+        return !"NONE".equals(waitForOutcome());
+    }
+
+    public String getToastTitle() {
+        try {
+            driver.manage().timeouts().implicitlyWait(Duration.ZERO);
+            return getDisplayedTextFast(driver, toastTitle);
+        } finally {
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(ConfigurationManager.getImplicitWait()));
         }
     }
 
     public String getToastMessage() {
         try {
-            return getText(toastBody);
-        } catch (Exception e) {
-            return getText(toastContainer);
+            driver.manage().timeouts().implicitlyWait(Duration.ZERO);
+            String body = getDisplayedTextFast(driver, toastBody);
+            if (!body.isEmpty()) {
+                return body;
+            }
+            return getDisplayedTextFast(driver, toastContainer);
+        } finally {
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(ConfigurationManager.getImplicitWait()));
         }
     }
 
     public boolean isFieldErrorDisplayed() {
         try {
-            WebElement fieldErr = driver.findElement(fieldErrorTexts);
-            return fieldErr != null && fieldErr.isDisplayed();
-        } catch (Exception e) {
-            return false;
+            driver.manage().timeouts().implicitlyWait(Duration.ZERO);
+            return hasDisplayedElementFast(driver, fieldErrorTexts);
+        } finally {
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(ConfigurationManager.getImplicitWait()));
         }
     }
 
     public String getFieldError() {
-        return getText(fieldErrorTexts);
+        String raw = getText(fieldErrorTexts);
+        return raw.replaceFirst("^error\\s*", "").trim();
+    }
+
+    public List<String> getAllFieldErrors() {
+        List<String> texts = new ArrayList<>();
+        try {
+            driver.manage().timeouts().implicitlyWait(Duration.ZERO);
+            for (WebElement el : driver.findElements(fieldErrorTexts)) {
+                if (el.isDisplayed()) {
+                    texts.add(el.getText().trim());
+                }
+            }
+        } finally {
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(ConfigurationManager.getImplicitWait()));
+        }
+        return texts;
+    }
+
+    private boolean hasDisplayedElementFast(WebDriver d, By locator) {
+        try {
+            for (WebElement element : d.findElements(locator)) {
+                if (element.isDisplayed()) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    private String getDisplayedTextFast(WebDriver d, By locator) {
+        try {
+            for (WebElement element : d.findElements(locator)) {
+                if (element.isDisplayed()) {
+                    return element.getText().trim();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
     }
 }
-

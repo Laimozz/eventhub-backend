@@ -5,6 +5,7 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.Select;
 
 import java.util.List;
 
@@ -66,7 +67,11 @@ public class ExplorePage extends BasePage {
     public void selectCity(String city) {
         WebElement selectElem = waitForVisibility(citySelect);
         highlightElement(selectElem);
-        selectElem.sendKeys(city);
+        try {
+            new Select(selectElem).selectByVisibleText(city);
+        } catch (Exception e) {
+            selectElem.sendKeys(city);
+        }
         delay();
         clickApplyFilter();
     }

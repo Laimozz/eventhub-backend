@@ -15,12 +15,12 @@ $UcCatalog = [ordered]@{
     "02" = "Dang nhap he thong (Login)"
     "03" = "Dang xuat (Logout)"
     "04" = "Quan ly thong tin ca nhan (Profile)"
-    "05" = "Tim kiem su kien (Search)"
-    "06" = "Loc su kien da tieu chi (Filter)"
+    "05" = "Doi mat khau (Change Password)"
+    "06" = "Xem va quan ly thong bao (Notifications)"
     "07" = "Dat ve & Thanh toan (Booking)"
     "08" = "Lich su & Chi tiet Booking"
     "09" = "Ve dien tu & QR Code (My Tickets)"
-    "10" = "Thong bao nguoi dung (Notifications)"
+    "10" = "Loc su kien da tieu chi (Filter)"
     "11" = "Chat voi AI (AI Assistant Chatbot)"
     "12" = "Ban to chuc tao su kien (Create Event)"
     "13" = "Phan cong nhan vien (Staff Dispatch)"
@@ -35,7 +35,7 @@ $UcCatalog = [ordered]@{
     "22" = "Bao cao ban to chuc (Organizer Reports)"
     "23" = "Chinh sua su kien (Edit Event)"
     "24" = "Dashboard & Thong ke Admin"
-    "25" = "Doi mat khau (Change Password)"
+    "25" = "Tim kiem su kien (Search)"
 }
 
 function Show-Usage {

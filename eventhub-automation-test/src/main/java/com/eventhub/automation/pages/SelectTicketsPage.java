@@ -1,75 +1,143 @@
 package com.eventhub.automation.pages;
 
 import com.eventhub.automation.config.ConfigurationManager;
+import com.eventhub.automation.utils.Money;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
 
 import java.util.List;
 
+/** Màn hình "Chọn loại vé tham dự" - /customer/events/{eventId}/book (SelectTicketsPage.tsx). */
 public class SelectTicketsPage extends BasePage {
 
-    private final By pageTitle = By.xpath("//h1[contains(text(), 'Chọn loại vé tham dự')]");
-    private final By btnIncreaseList = By.cssSelector("button[aria-label^='Tăng']");
-    private final By btnDecreaseList = By.cssSelector("button[aria-label^='Giảm']");
-    private final By totalSummary = By.cssSelector("div[class*='total'] strong");
-    private final By btnContinue = By.xpath("//button[contains(., 'Tiếp tục')]");
-    private final By emptyWarning = By.xpath("//p[contains(text(), 'Bạn chưa chọn vé')]");
+    private final By pageTitle = By.xpath("//h1[contains(normalize-space(), 'Chọn loại vé tham dự')]");
+    private final By ticketTypeCards = By.xpath("//article[.//button[starts-with(@aria-label, 'Tăng ')]]");
+    private final By totalAmount = By.xpath("//div[contains(@class, 'total')][.//span[contains(., 'Tổng tiền tạm tính')]]/strong");
+    private final By continueButton = By.xpath("//button[starts-with(normalize-space(), 'Tiếp tục') or contains(., 'Đang giữ vé')]");
+    private final By emptySelectionMessage = By.xpath("//p[contains(., 'Bạn chưa chọn vé. Vui lòng chọn ít nhất một vé để tiếp tục.')]");
+    private final By submitError = By.cssSelector("section [role='alert']");
 
     public SelectTicketsPage(WebDriver driver) {
         super(driver);
     }
 
     public SelectTicketsPage open(int eventId) {
-        int targetId = (eventId <= 1) ? 41 : eventId;
-        open(ConfigurationManager.getBaseUrl() + "/customer/events/" + targetId + "/book");
+        open(ConfigurationManager.getBaseUrl() + "/customer/events/" + eventId + "/book");
+        return waitUntilLoaded();
+    }
+
+    public SelectTicketsPage waitUntilLoaded() {
         waitForVisibility(pageTitle);
+        waitForVisibility(continueButton);
         return this;
     }
 
-    public void increaseFirstTicket(int times) {
-        List<WebElement> increaseButtons = driver.findElements(btnIncreaseList);
-        if (!increaseButtons.isEmpty()) {
-            WebElement btn = increaseButtons.get(0);
-            for (int i = 0; i < times; i++) {
-                if (!btn.isEnabled()) {
-                    break;
-                }
-                highlightElement(btn);
-                btn.click();
-                delay();
+    private By increaseButton(String ticketType) {
+        return By.cssSelector("button[aria-label='Tăng " + ticketType + "']");
+    }
+
+    private By quantityOutput(String ticketType) {
+        return By.cssSelector("output[aria-label='Số vé " + ticketType + "']");
+    }
+
+    private By availabilityBadge(String ticketType) {
+        return By.xpath("//article[.//h3[normalize-space()='" + ticketType + "']]//span[contains(@class, 'badge')]");
+    }
+
+    private By summaryRow(String ticketType) {
+        return By.xpath("//section[.//h2[contains(., 'Tóm tắt đơn hàng tạm tính')]]"
+                + "//div[contains(@class, 'row')][span[contains(normalize-space(), '× " + ticketType + "')]]");
+    }
+
+    /** Nhấn '+' tối đa {@code times} lần, dừng khi nút bị vô hiệu hóa. Trả về số lần nhấn thành công. */
+    public int increase(String ticketType, int times) {
+        int clicks = 0;
+        for (int i = 0; i < times; i++) {
+            WebElement button = waitForVisibility(increaseButton(ticketType));
+            if (!button.isEnabled()) {
+                break;
             }
+            highlightElement(button);
+            int before = getQuantity(ticketType);
+            button.click();
+            wait.until(d -> getQuantity(ticketType) == before + 1);
+            clicks++;
         }
+        delay();
+        return clicks;
     }
 
-    public boolean isFirstTicketIncreaseButtonEnabled() {
-        List<WebElement> increaseButtons = driver.findElements(btnIncreaseList);
-        if (!increaseButtons.isEmpty()) {
-            return increaseButtons.get(0).isEnabled();
+    /** Nhấn '+' nhanh (không delay quan sát) - dùng cho kịch bản cần chọn nhiều vé. */
+    public int increaseQuickly(String ticketType, int times) {
+        int clicks = 0;
+        WebElement button = waitForVisibility(increaseButton(ticketType));
+        for (int i = 0; i < times && button.isEnabled(); i++) {
+            button.click();
+            clicks++;
         }
-        return false;
+        delay();
+        return clicks;
     }
 
-    public boolean isContinueButtonEnabled() {
-        try {
-            WebElement btn = driver.findElement(btnContinue);
-            highlightElement(btn);
-            return btn.isEnabled();
-        } catch (Exception e) {
-            return false;
-        }
+    public boolean isIncreaseEnabled(String ticketType) {
+        WebElement button = waitForVisibility(increaseButton(ticketType));
+        highlightElement(button);
+        return button.isEnabled();
     }
 
-    public String getTotalSummaryText() {
-        return getText(totalSummary);
+    public int getQuantity(String ticketType) {
+        return Integer.parseInt(driver.findElement(quantityOutput(ticketType)).getText().trim());
     }
 
-    public boolean isEmptySelectionWarningDisplayed() {
-        return isDisplayed(emptyWarning);
+    public String getAvailabilityBadge(String ticketType) {
+        return getText(availabilityBadge(ticketType));
+    }
+
+    public List<String> getTicketTypeNames() {
+        return driver.findElements(ticketTypeCards).stream()
+                .map(card -> card.findElement(By.tagName("h3")).getText().trim())
+                .toList();
+    }
+
+    /** Thành tiền của dòng "n × Loại vé" trong tóm tắt đơn hàng (VND). */
+    public long getSummaryRowAmount(String ticketType) {
+        return Money.parse(waitForVisibility(summaryRow(ticketType)).findElement(By.tagName("strong")).getText());
+    }
+
+    public String getSummaryRowLabel(String ticketType) {
+        return waitForVisibility(summaryRow(ticketType)).findElement(By.tagName("span")).getText().trim();
+    }
+
+    public long getTotalAmount() {
+        return Money.parse(getText(totalAmount));
+    }
+
+    public String getContinueButtonText() {
+        return getText(continueButton);
+    }
+
+    public boolean isContinueEnabled() {
+        WebElement button = waitForVisibility(continueButton);
+        highlightElement(button);
+        return button.isEnabled();
+    }
+
+    public boolean isEmptySelectionMessageDisplayed() {
+        return isDisplayed(emptySelectionMessage);
     }
 
     public void clickContinue() {
-        click(btnContinue);
+        click(continueButton);
+    }
+
+    /** Thông báo lỗi khi giữ vé thất bại (ví dụ hết vé), chờ tối đa explicit wait. */
+    public String waitForSubmitError() {
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(submitError)).getText().trim();
+    }
+
+    public void waitForAvailabilityBadge(String ticketType, String expectedText) {
+        wait.until(ExpectedConditions.textToBePresentInElementLocated(availabilityBadge(ticketType), expectedText));
     }
 }
-

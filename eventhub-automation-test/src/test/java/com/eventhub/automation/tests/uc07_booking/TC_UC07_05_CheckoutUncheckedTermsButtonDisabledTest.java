@@ -1,34 +1,32 @@
 package com.eventhub.automation.tests.uc07_booking;
 
-import com.eventhub.automation.BaseTest;
-import com.eventhub.automation.config.ConfigurationManager;
 import com.eventhub.automation.pages.BookingCheckoutPage;
-import com.eventhub.automation.pages.LoginPage;
-import com.eventhub.automation.pages.SelectTicketsPage;
+import com.eventhub.automation.utils.BookingTestData;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
-public class TC_UC07_05_CheckoutUncheckedTermsButtonDisabledTest extends BaseTest {
+import static com.eventhub.automation.utils.BookingTestData.CONCERT_EVENT;
+import static com.eventhub.automation.utils.BookingTestData.STANDARD;
 
-    @Test(description = "TC_UC07_05: Tại màn hình thanh toán, nút thanh toán bị vô hiệu hóa khi chưa đồng ý điều khoản")
+public class TC_UC07_05_CheckoutUncheckedTermsButtonDisabledTest extends BookingTestSupport {
+
+    @Test(description = "TC_UC07_05: Không thể thanh toán khi chưa tick xác nhận kiểm tra đơn hàng")
     public void testCheckoutUncheckedTermsButtonDisabled() {
-        LoginPage loginPage = new LoginPage(getDriver()).open();
-        loginPage.login(ConfigurationManager.getCustomerEmail(), ConfigurationManager.getCustomerPassword());
+        int eventId = BookingTestData.findBookableEventId(CONCERT_EVENT);
+        BookingTestData.requireRemaining(BookingTestData.findTicketTypeId(eventId, STANDARD), 1, STANDARD);
 
-        SelectTicketsPage selectTicketsPage = new SelectTicketsPage(getDriver()).open(1);
-        selectTicketsPage.increaseFirstTicket(1);
-        selectTicketsPage.clickContinue();
+        loginAsCustomer();
+        BookingCheckoutPage checkoutPage = holdTickets(eventId, tickets(STANDARD, 1));
+        String checkoutUrl = getDriver().getCurrentUrl();
 
-        BookingCheckoutPage checkoutPage = new BookingCheckoutPage(getDriver());
-        Assert.assertTrue(checkoutPage.isLoaded(), "Trang thanh toán phải được hiển thị");
+        Assert.assertFalse(checkoutPage.isConfirmChecked(), "Checkbox xác nhận mặc định phải chưa được tick");
+        Assert.assertFalse(checkoutPage.isPayButtonEnabled(), "Nút 'Thanh toán qua VNPay' phải bị vô hiệu hóa khi chưa tick");
 
-        // Đảm bảo checkbox điều khoản chưa được tick -> nút thanh toán bị disable
-        checkoutPage.setTerms(false);
-        Assert.assertFalse(checkoutPage.isPayButtonEnabled(), "Nút thanh toán phải bị disable khi chưa tick đồng ý điều khoản");
+        checkoutPage.setConfirmChecked(true);
+        Assert.assertTrue(checkoutPage.isPayButtonEnabled(), "Nút thanh toán phải được bật sau khi tick xác nhận");
 
-        // Tick checkbox điều khoản -> nút thanh toán được kích hoạt
-        checkoutPage.setTerms(true);
-        Assert.assertTrue(checkoutPage.isPayButtonEnabled(), "Nút thanh toán phải được kích hoạt sau khi tick đồng ý điều khoản");
+        checkoutPage.setConfirmChecked(false);
+        Assert.assertFalse(checkoutPage.isPayButtonEnabled(), "Nút thanh toán phải bị vô hiệu hóa lại khi bỏ tick");
+        Assert.assertEquals(getDriver().getCurrentUrl(), checkoutUrl, "Không được chuyển sang cổng VNPay");
     }
 }
-

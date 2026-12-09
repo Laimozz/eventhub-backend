@@ -66,5 +66,19 @@ public class MyTicketsPage extends BasePage {
     public boolean isEmptyMessageDisplayed() {
         return isDisplayed(emptyMessage);
     }
+
+    // Each scannable ticket renders <svg><title>QR vé {ticketCode}</title>...</svg>.
+    private final By scannableQrCodes = By.xpath("//*[local-name()='svg']/*[local-name()='title'][starts-with(normalize-space(), 'QR vé ')]");
+
+    /** Chờ trang vé hiển thị đúng {@code expected} mã QR có thể quét, trả về số mã QR đếm được. */
+    public int waitForScannableQrCodes(int expected) {
+        waitForVisibility(pageTitle);
+        try {
+            wait.until(d -> d.findElements(scannableQrCodes).size() >= expected);
+        } catch (org.openqa.selenium.TimeoutException ignored) {
+        }
+        delay();
+        return driver.findElements(scannableQrCodes).size();
+    }
 }
 

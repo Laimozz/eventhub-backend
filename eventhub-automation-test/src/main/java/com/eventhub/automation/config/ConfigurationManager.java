@@ -2,6 +2,10 @@ package com.eventhub.automation.config;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Properties;
 
 public class ConfigurationManager {
@@ -113,6 +117,47 @@ public class ConfigurationManager {
 
     public static boolean isDbRollbackEnabled() {
         return Boolean.parseBoolean(get("db.rollback.enabled", "true"));
+    }
+
+    public static String getSecondCustomerEmail() {
+        return get("second.customer.email", "demo20.customer2@example.test");
+    }
+
+    public static String getApiBaseUrl() {
+        return get("api.base.url", "http://localhost:8080");
+    }
+
+    /**
+     * VNPay Sandbox hash secret used to sign simulated IPN/return callbacks.
+     * Never stored in config.properties: read from -Dvnpay.hash.secret, the VNPAY_HASH_SECRET
+     * environment variable, or the backend's local .env file (vnpay.env.file, default ../.env).
+     */
+    public static String getVnpayHashSecret() {
+        String value = get("vnpay.hash.secret", "");
+        if (value.isBlank()) {
+            value = System.getenv().getOrDefault("VNPAY_HASH_SECRET", "");
+        }
+        if (value.isBlank()) {
+            value = readEnvFile(get("vnpay.env.file", "../.env"), "VNPAY_HASH_SECRET");
+        }
+        return value.trim();
+    }
+
+    private static String readEnvFile(String path, String key) {
+        Path file = Paths.get(path);
+        if (!Files.isRegularFile(file)) {
+            return "";
+        }
+        try {
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith(key + "=")) {
+                    return trimmed.substring(key.length() + 1).replaceAll("^[\"']|[\"']$", "");
+                }
+            }
+        } catch (IOException ignored) {
+        }
+        return "";
     }
 }
 

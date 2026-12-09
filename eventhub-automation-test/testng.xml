@@ -32,15 +32,15 @@
         </packages>
     </test>
 
-    <test name="UC05 - Tim Kiem Su Kien (Search)">
+    <test name="UC05 - Doi Mat Khau (Change Password)">
         <packages>
-            <package name="com.eventhub.automation.tests.uc05_search"/>
+            <package name="com.eventhub.automation.tests.uc05_change_password"/>
         </packages>
     </test>
 
-    <test name="UC06 - Loc Su Kien (Filter)">
+    <test name="UC06 - Xem Va Quan Ly Thong Bao (Notifications)">
         <packages>
-            <package name="com.eventhub.automation.tests.uc06_filter"/>
+            <package name="com.eventhub.automation.tests.uc06_notifications"/>
         </packages>
     </test>
 
@@ -62,9 +62,9 @@
         </packages>
     </test>
 
-    <test name="UC10 - Xem Thong Bao (Notifications)">
+    <test name="UC10 - Loc Su Kien (Filter)">
         <packages>
-            <package name="com.eventhub.automation.tests.uc10_notifications"/>
+            <package name="com.eventhub.automation.tests.uc10_filter"/>
         </packages>
     </test>
 
@@ -152,9 +152,9 @@
         </packages>
     </test>
 
-    <test name="UC25 - Doi Mat Khau (Change Password)">
+    <test name="UC25 - Tim Kiem Su Kien (Search)">
         <packages>
-            <package name="com.eventhub.automation.tests.uc25_change_password"/>
+            <package name="com.eventhub.automation.tests.uc25_search"/>
         </packages>
     </test>
 
