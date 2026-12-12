@@ -27,15 +27,13 @@ public record UserDetailDto(
         LocalDate dateOfBirth,
         String gender,
         String avatarUrl,
-        String city,
-        String preferredCategories
+        String city
 ) {
     public UserDetailDto {
         email = email == null ? null : email.strip().toLowerCase();
         fullName = fullName == null ? null : fullName.strip();
         phone = phone == null ? null : phone.strip().replaceAll("[\\s.-]+", "");
         city = city == null ? null : city.strip();
-        preferredCategories = preferredCategories == null ? null : preferredCategories.strip();
     }
 
     public UserDetailDto(
@@ -49,7 +47,7 @@ public record UserDetailDto(
             String gender,
             String avatarUrl
     ) {
-        this(id, fullName, email, phone, role, status, dateOfBirth, gender, avatarUrl, null, null);
+        this(id, fullName, email, phone, role, status, dateOfBirth, gender, avatarUrl, null);
     }
 
     public static UserDetailDto from(User user) {
@@ -63,8 +61,7 @@ public record UserDetailDto(
                 user.getDateOfBirth(),
                 user.getGender(),
                 user.getAvatarUrl(),
-                user.getCity(),
-                user.getPreferredCategories()
+                user.getCity()
         );
     }
 }

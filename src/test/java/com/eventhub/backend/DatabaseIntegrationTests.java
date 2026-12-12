@@ -350,8 +350,8 @@ class DatabaseIntegrationTests {
             jdbc.update("INSERT INTO " + schema + ".ai_messages (ai_conversations_id, role, content) VALUES (1, 'assistant', 'Existing answer')");
             Flyway upgraded = Flyway.configure().dataSource(jdbc.getDataSource()).schemas(schema)
                     .defaultSchema(schema).load();
-            assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(15);
-            assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("16");
+            assertThat(upgraded.migrate().migrationsExecuted).isEqualTo(18);
+            assertThat(upgraded.info().current().getVersion().getVersion()).isEqualTo("19");
             assertThat(jdbc.queryForObject("SELECT owner_role FROM " + schema + ".ai_conversations WHERE id=1", String.class))
                     .isEqualTo("CUSTOMER");
             assertThat(jdbc.queryForObject("SELECT content FROM " + schema + ".ai_messages WHERE ai_conversations_id=1", String.class))

@@ -71,9 +71,6 @@ public class User {
     @Column(name = "city", length = 100)
     private String city;
 
-    @Column(name = "preferred_categories", length = 255)
-    private String preferredCategories;
-
     public boolean isActive() {
         return "ACTIVE".equals(status);
     }

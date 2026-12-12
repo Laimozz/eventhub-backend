@@ -71,7 +71,6 @@ public class UserService {
                 : existingUser.getGender();
 
         String cityToUpdate = request.city() != null ? request.city().trim() : existingUser.getCity();
-        String categoriesToUpdate = request.preferredCategories() != null ? request.preferredCategories().trim() : existingUser.getPreferredCategories();
 
         userRepository.updateUserDetailNative(
                 userId,
@@ -80,8 +79,7 @@ public class UserService {
                 normalizedEmail,
                 request.dateOfBirth(),
                 genderToUpdate,
-                cityToUpdate,
-                categoriesToUpdate
+                cityToUpdate
         );
 
         User updatedUser = userRepository.findUserByIdNative(userId)

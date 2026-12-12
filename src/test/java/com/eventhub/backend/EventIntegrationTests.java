@@ -189,6 +189,15 @@ class EventIntegrationTests {
                 eventId)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications", Long.class))
                 .isEqualTo(initialCounts.get("notifications") + 1); // Organizer receives creation confirmation.
+        assertOutbox(eventId, "INSERT", 1);
+    }
+
+    // Hộp thư AI: mỗi sự kiện 1 dòng PENDING, thao tác sau ghi đè action_type và tăng edit_count
+    private void assertOutbox(int eventId, String actionType, int editCount) {
+        var row = jdbc.queryForMap("SELECT action_type, status, edit_count FROM event_ai_sync_logs WHERE event_id = ?",
+                eventId);
+        assertThat(row).containsEntry("action_type", actionType).containsEntry("status", "PENDING")
+                .containsEntry("edit_count", editCount);
     }
 
     @ParameterizedTest
@@ -553,6 +562,7 @@ class EventIntegrationTests {
         createAdmin("ACTIVE");
         int eventId = createEventId();
         var rejected = reviews.decide(admin.getId(), eventId, reviews.detail(eventId).version(), "Clarify the venue");
+        assertOutbox(eventId, "REJECTED", 2);
         mvc.perform(get("/api/events/{eventId}", eventId).cookie(access)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("REJECTED"))
                 .andExpect(jsonPath("$.rejectReason").value("Clarify the venue"))
@@ -584,6 +594,7 @@ class EventIntegrationTests {
                 .andExpect(jsonPath("$.ticketTypes[0].status").value("INACTIVE"))
                 .andExpect(jsonPath("$.guests[0].name").value("Updated speaker"));
         verify(images, never()).upload(any(), anyString());
+        assertOutbox(eventId, "UPDATE", 3);
         assertThat(jdbc.queryForMap("SELECT reviewed_by, reviewed_at, reject_reason FROM events WHERE id = ?", eventId))
                 .containsEntry("reviewed_by", null).containsEntry("reviewed_at", null).containsEntry("reject_reason", null);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE users_id = ? AND type = 'EVENT_PENDING_APPROVAL'",
@@ -595,6 +606,7 @@ class EventIntegrationTests {
         assertThat(detail.event().name()).isEqualTo("Resubmitted organizer event");
         assertThat(detail.version()).isGreaterThan(rejected.version());
         assertThat(reviews.decide(admin.getId(), eventId, detail.version(), null).status()).isEqualTo(EventStatus.APPROVED);
+        assertOutbox(eventId, "APPROVED", 4);
         mvc.perform(get("/api/events/{eventId}", eventId).cookie(access)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"))
                 .andExpect(jsonPath("$.ticketTypes[0].status").value("ACTIVE"));
@@ -705,6 +717,7 @@ class EventIntegrationTests {
                 .andExpect(jsonPath("$.ticketTypes[0].status").value("INACTIVE"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE type = 'EVENT_CANCELED' AND users_id = ?",
                 Integer.class, admin.getId())).isEqualTo(1);
+        assertOutbox(eventId, "CANCELED", 2);
         update(eventId, body, Map.of()).andExpect(status().isConflict());
         mvc.perform(post("/api/events/{eventId}/cancel", eventId).cookie(access).header("X-CSRF-Protection", "1")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Retry\"}"))

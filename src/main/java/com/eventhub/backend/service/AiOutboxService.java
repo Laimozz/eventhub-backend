@@ -1,46 +1,39 @@
 package com.eventhub.backend.service;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Hộp thư Outbox cho AI: ghi nhận thêm/sửa sự kiện vào event_ai_sync_logs để AI service cập nhật vector.
- * (Hành vi user đi qua file log của AI service, không ghi vào DB của backend.)
+ * Hộp thư Outbox cho AI: mỗi lần tạo, sửa, duyệt hoặc hủy sự kiện thì ghi 1 thư vào event_ai_sync_logs.
+ * AI service đọc thư PENDING, tạo lại vector của sự kiện rồi đánh dấu PROCESSED.
+ *
+ * Ghi chung transaction với việc lưu sự kiện (Propagation.MANDATORY): sự kiện lưu thành công thì
+ * thư chắc chắn có, lỗi thì cả hai cùng hủy. Không cần AI service đang chạy, vì chỉ ghi vào DB.
+ * Mỗi sự kiện chỉ có 1 dòng: sửa nhiều lần trước khi AI kịp đọc thì gộp lại, tăng edit_count.
+ * Thời gian ghi theo giờ UTC, giống các bảng khác.
  */
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class AiOutboxService {
+
+    private static final String UPSERT_SQL = """
+            INSERT INTO event_ai_sync_logs (event_id, action_type, status, edit_count, updated_at)
+            VALUES (?, ?, 'PENDING', 1, CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+            ON CONFLICT (event_id) DO UPDATE SET
+                action_type = EXCLUDED.action_type,
+                status = 'PENDING',
+                edit_count = event_ai_sync_logs.edit_count + 1,
+                updated_at = EXCLUDED.updated_at
+            """;
 
     private final JdbcTemplate jdbc;
 
-    // Tạm thời bật chế độ bảo trì hệ thống AI
-    private static final boolean AI_MAINTENANCE_MODE = true;
-
-    /**
-     * Ghi nhận sự kiện vào hộp thư Outbox `event_ai_sync_logs`.
-     * Gọi bên trong các method có @Transactional khi tạo, sửa, hoặc duyệt sự kiện.
-     */
-    @Transactional
+    /** actionType: INSERT, UPDATE, APPROVED, REJECTED hoặc CANCELED. */
+    @Transactional(propagation = Propagation.MANDATORY)
     public void logEventOutbox(Integer eventId, String actionType) {
-        if (AI_MAINTENANCE_MODE || eventId == null) return;
-        try {
-            String sql = """
-                INSERT INTO event_ai_sync_logs (event_id, action_type, status, edit_count, updated_at)
-                VALUES (?, ?, 'PENDING', 1, CURRENT_TIMESTAMP)
-                ON CONFLICT (event_id)
-                DO UPDATE SET
-                    action_type = EXCLUDED.action_type,
-                    status = 'PENDING',
-                    edit_count = event_ai_sync_logs.edit_count + 1,
-                    updated_at = CURRENT_TIMESTAMP
-            """;
-            jdbc.update(sql, eventId, actionType != null ? actionType.toUpperCase() : "UPDATE");
-        } catch (Exception e) {
-            log.warn("Lỗi khi ghi sự kiện #{} vào outbox event_ai_sync_logs: {}", eventId, e.getMessage());
-        }
+        jdbc.update(UPSERT_SQL, eventId, actionType);
     }
 }

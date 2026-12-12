@@ -119,6 +119,7 @@ public class EventService {
         issuedTickets.invalidateUnusedForEvent(eventId);
         events.flush();
         refundWorkflow.seedEvent(eventId);
+        aiOutbox.logEventOutbox(eventId, "CANCELED");
         notifyAdmin(event, "Sự kiện đã hủy", "EVENT_CANCELED", "\" đã được hủy.");
         String content = "Sự kiện #" + eventId + " đã được hủy. Lý do: " + event.getCancelReason()
                 + ". Các khoản hoàn tiền đang chờ Admin kích hoạt theo sự kiện.";
@@ -241,8 +242,8 @@ public class EventService {
                 "Sự kiện #" + eventId + " đã được cập nhật thành công và đang chờ xét duyệt lại.", "EVENT_UPDATED");
         notifications.notifyEventParticipants(eventId, "Thông tin sự kiện được cập nhật",
                 "Sự kiện #" + eventId + " vừa được cập nhật và đang chờ xét duyệt lại.", "EVENT_UPDATED");
-        aiOutbox.logEventOutbox(eventId, "UPDATE");
         events.flush();
+        aiOutbox.logEventOutbox(eventId, "UPDATE");
         var urls = uploadImages(prepared);
         if (urls.containsKey("bannerImage")) event.setBannerImageUrl(urls.get("bannerImage"));
         if (urls.containsKey("thumbnailImage")) event.setThumbnailImageUrl(urls.get("thumbnailImage"));
@@ -321,9 +322,9 @@ public class EventService {
         notifyAdmin(event);
         notifications.create(organizer, "Tạo sự kiện thành công",
                 "Sự kiện \"" + event.getName() + "\" đã được tạo thành công và đang chờ xét duyệt.", "EVENT_CREATED");
-        aiOutbox.logEventOutbox(event.getId(), "INSERT");
         // Fail on DB constraints before starting any external uploads.
         events.flush();
+        aiOutbox.logEventOutbox(event.getId(), "INSERT");
         Map<String, String> urls = uploadImages(prepared);
         event.setBannerImageUrl(urls.get("bannerImage"));
         event.setThumbnailImageUrl(urls.get("thumbnailImage"));

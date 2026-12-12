@@ -71,7 +71,6 @@ public class AdminWithdrawalService {
             payout.setInitiatedAt(now);
             payout.setCompletedAt(now);
             payouts.saveAndFlush(payout);
-            request.setTransactionCode(value);
         } else {
             wallet.setAvailableBalance(wallet.getAvailableBalance().add(request.getAmount()));
             request.setRejectReason(value);

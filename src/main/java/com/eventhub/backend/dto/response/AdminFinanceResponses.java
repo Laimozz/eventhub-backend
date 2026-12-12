@@ -26,7 +26,16 @@ public final class AdminFinanceResponses {
             return new WithdrawalResponse(r.getId(), OrganizerResponse.from(r.getOrganizerWallet().getOrganizer()),
                     r.getAmount(), r.getBankName(), detail ? r.getAccountNumber() : null, r.getStatus(), r.getRequestedAt(),
                     r.getProcessedBy() == null ? null : r.getProcessedBy().getId(), r.getProcessedAt(),
-                    r.getRejectReason(), r.getTransactionCode(), payouts);
+                    r.getRejectReason(), transactionCode(r, payouts), payouts);
+        }
+
+        // Mã chuyển khoản lấy từ giao dịch chi trả. Có danh sách payout vừa đọc thì dùng luôn
+        // (đúng cả khi vừa duyệt xong trong cùng request), không thì dùng giá trị entity đọc từ DB.
+        private static String transactionCode(WithdrawalRequest r, List<PayoutResponse> payouts) {
+            for (int i = payouts.size() - 1; i >= 0; i--) {
+                if ("COMPLETED".equals(payouts.get(i).status())) return payouts.get(i).transactionCode();
+            }
+            return r.getTransactionCode();
         }
     }
     public record CanceledEventResponse(Integer id, String name, OrganizerResponse organizer, String cancelReason) {}

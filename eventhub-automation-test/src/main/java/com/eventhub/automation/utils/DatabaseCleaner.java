@@ -306,14 +306,22 @@ public class DatabaseCleaner {
                           AND status <> 'PENDING_APPROVAL'
                         """);
 
-                // 17. Restore pending withdrawal requests state if any were approved or rejected during test
+                // 17. Restore pending withdrawal requests state if any were approved or rejected during test.
+                // The transfer code lives only in payout_transactions (V19), so drop the test payouts first.
+                executeUpdate(conn, """
+                        DELETE FROM payout_transactions
+                        WHERE withdrawal_requests_id IN (
+                            SELECT id FROM withdrawal_requests
+                            WHERE id IN (2, 5, 7, 10, 13, 16, 19, 22, 25)
+                              AND status <> 'PENDING'
+                        )
+                        """);
                 executeUpdate(conn, """
                         UPDATE withdrawal_requests
                         SET status = 'PENDING',
                             processed_by = NULL,
                             processed_at = NULL,
-                            reject_reason = NULL,
-                            transaction_code = NULL
+                            reject_reason = NULL
                         WHERE id IN (2, 5, 7, 10, 13, 16, 19, 22, 25)
                           AND status <> 'PENDING'
                         """);

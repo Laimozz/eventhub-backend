@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import org.hibernate.annotations.Formula;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -67,7 +68,11 @@ public class WithdrawalRequest {
     @Column(name = "reject_reason", nullable = true)
     private String rejectReason;
 
-    @Column(name = "transaction_code", nullable = true)
+    // Mã chuyển khoản chỉ lưu ở payout_transactions (có ràng buộc UNIQUE), không lưu lặp ở yêu cầu rút.
+    // Đọc ra từ giao dịch chi trả COMPLETED mới nhất của yêu cầu này; chưa duyệt thì là null.
+    @Formula("(SELECT p.transaction_code FROM payout_transactions p WHERE p.withdrawal_requests_id = id"
+            + " AND p.status = 'COMPLETED' ORDER BY p.id DESC LIMIT 1)")
+    @Setter(AccessLevel.NONE)
     private String transactionCode;
 
     @PrePersist

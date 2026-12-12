@@ -119,7 +119,12 @@ class AdminFinanceIntegrationTests {
         mvc.perform(post(path("approve")).cookie(access).header("X-CSRF-Protection", "1")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"transactionCode\":\" TEST-" + requestId + " \"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"))
-                .andExpect(jsonPath("$.processedBy").value(admin.getId())).andExpect(jsonPath("$.payouts[0].status").value("COMPLETED"));
+                .andExpect(jsonPath("$.processedBy").value(admin.getId())).andExpect(jsonPath("$.payouts[0].status").value("COMPLETED"))
+                .andExpect(jsonPath("$.transactionCode").value("TEST-" + requestId))
+                .andExpect(jsonPath("$.payouts[0].transactionCode").value("TEST-" + requestId));
+        // Mã chuyển khoản chỉ lưu ở payout_transactions; yêu cầu rút đọc lại mã từ giao dịch chi trả
+        mvc.perform(get("/api/admin/withdrawal-requests/" + requestId).cookie(access)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.transactionCode").value("TEST-" + requestId));
         assertThat(balance("withdrawal_pending_balance")).isEqualByComparingTo("200");
         assertThat(balance("total_withdrawn")).isEqualByComparingTo("120");
         assertThat(balance("available_balance")).isEqualByComparingTo("100");
