@@ -114,6 +114,16 @@ public class NotificationsPage extends BasePage {
         return getText(labelLocator);
     }
 
+    public String getContentOfTitle(String title) {
+        By contentLocator = By.xpath("//article[.//h2[normalize-space()='" + title + "']]//p");
+        return getText(contentLocator);
+    }
+
+    public String getTimeOfTitle(String title) {
+        By timeLocator = By.xpath("//article[.//h2[normalize-space()='" + title + "']]//time");
+        return getText(timeLocator);
+    }
+
     public boolean isCardUnread(String title) {
         WebElement card = findNotificationCardByTitle(title);
         String cls = card.getAttribute("class");

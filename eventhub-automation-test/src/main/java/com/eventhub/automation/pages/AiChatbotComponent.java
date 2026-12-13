@@ -175,11 +175,11 @@ public class AiChatbotComponent extends BasePage {
     }
 
     public int getUserMessageCount() {
-        return driver.findElements(userMessages).size();
+        return findElementsInstant(userMessages).size();
     }
 
     public int getAssistantMessageCount() {
-        return driver.findElements(assistantMessages).size();
+        return findElementsInstant(assistantMessages).size();
     }
 
     public WebElement waitForUserMessage() {
@@ -245,7 +245,7 @@ public class AiChatbotComponent extends BasePage {
     }
 
     public int getHistoryItemsCount() {
-        return driver.findElements(historyItems).size();
+        return findElementsInstant(historyItems).size();
     }
 
     public void selectHistoryItemByTitle(String title) {

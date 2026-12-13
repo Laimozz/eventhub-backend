@@ -119,6 +119,26 @@ public abstract class BasePage {
         }
     }
 
+    /** Tìm danh sách phần tử ngay lập tức (không bị chậm 10s bởi implicit wait khi kết quả rỗng). */
+    protected java.util.List<WebElement> findElementsInstant(By locator) {
+        driver.manage().timeouts().implicitlyWait(Duration.ZERO);
+        try {
+            return driver.findElements(locator);
+        } finally {
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(ConfigurationManager.getImplicitWait()));
+        }
+    }
+
+    /** Chờ điều kiện explicit với implicit wait = 0 để mỗi chu kỳ polling không bị khựng 10s. */
+    protected <T> T waitInstant(Duration timeout, java.util.function.Function<WebDriver, T> condition) {
+        driver.manage().timeouts().implicitlyWait(Duration.ZERO);
+        try {
+            return new WebDriverWait(driver, timeout, Duration.ofMillis(150)).until(condition);
+        } finally {
+            driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(ConfigurationManager.getImplicitWait()));
+        }
+    }
+
     public String getCurrentUrl() {
         return driver.getCurrentUrl();
     }

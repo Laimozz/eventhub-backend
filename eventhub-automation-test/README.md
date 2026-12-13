@@ -68,25 +68,28 @@ eventhub-automation-test/
                 ├── uc03_logout/              # 5 Test Cases
                 ├── uc04_profile/             # 8 Test Cases
                 ├── uc05_change_password/     # 10 Test Cases
-                ├── uc06_notifications/       # 6 Test Cases
+                ├── uc06_notifications/       # 7 Test Cases
                 ├── uc07_ai_chat/             # 8 Test Cases
                 ├── uc08_explore/             # 8 Test Cases
-                ├── uc09_tickets/             # 6 Test Cases
-                ├── uc10_bookings/            # 7 Test Cases
+                ├── uc09_admin_payout/        # 8 Test Cases
+                ├── uc10_admin_users/         # 9 Test Cases
                 ├── uc11_booking/             # 13 Test Cases
-                ├── uc12_create_event/        # 9 Test Cases
-                ├── uc13_staff_dispatch/      # 6 Test Cases
-                ├── uc14_cancel_event/        # 7 Test Cases
-                ├── uc15_withdrawal/          # 8 Test Cases
+                ├── uc12_bookings/            # 8 Test Cases
+                ├── uc13_tickets/             # 8 Test Cases
+                ├── uc14_staff_events/        # 8 Test Cases
+                ├── uc15_admin_categories/    # 8 Test Cases
                 ├── uc16_checkin/             # 8 Test Cases
-                ├── uc17_admin_users/         # 9 Test Cases
-                ├── uc18_admin_categories/    # 8 Test Cases
-                ├── uc19_event_approval/      # 8 Test Cases
-                ├── uc20_refunds/             # 7 Test Cases
-                ├── uc21_admin_payout/        # 8 Test Cases
+                ├── uc17_create_event/        # 10 Test Cases
+                ├── uc18_edit_event/          # 8 Test Cases
+                ├── uc19_cancel_event/        # 7 Test Cases
+                ├── uc20_staff_management/    # 8 Test Cases
+                ├── uc21_organizer_bookings/  # 8 Test Cases
                 ├── uc22_organizer_reports/   # 4 Test Cases
-                ├── uc23_edit_event/          # 3 Test Cases
-                └── uc24_admin_dashboard/     # 2 Test Cases
+                ├── uc23_withdrawal/          # 8 Test Cases
+                ├── uc24_ai_assistant/        # 5 Test Cases
+                ├── uc25_event_approval/      # 6 Test Cases
+                ├── uc26_refunds/             # 3 Test Cases
+                └── uc27_admin_dashboard/     # 2 Test Cases
 ```
 
 ---

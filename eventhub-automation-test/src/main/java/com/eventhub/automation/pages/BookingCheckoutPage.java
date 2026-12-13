@@ -93,7 +93,7 @@ public class BookingCheckoutPage extends BasePage {
     }
 
     public boolean isVnPayTheOnlyPaymentMethod() {
-        return isDisplayed(vnPayProvider) && driver.findElements(paymentMethodChoices).isEmpty();
+        return isDisplayed(vnPayProvider) && findElementsInstant(paymentMethodChoices).isEmpty();
     }
 
     public boolean isConfirmChecked() {

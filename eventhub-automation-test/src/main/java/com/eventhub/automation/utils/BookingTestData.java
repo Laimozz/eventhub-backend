@@ -146,6 +146,31 @@ public final class BookingTestData {
         }
     }
 
+    public static int findLatestBookingIdByEmailAndStatus(String email, String status) {
+        Integer id = queryInt("""
+                SELECT b.id
+                FROM bookings b
+                JOIN users u ON u.id = b.users_id
+                WHERE LOWER(u.email) = LOWER(?) AND b.status = ?
+                ORDER BY b.created_at DESC, b.id DESC
+                LIMIT 1
+                """, email, status);
+        if (id == null) {
+            throw new IllegalStateException("Không tìm thấy booking trạng thái " + status + " cho " + email);
+        }
+        return id;
+    }
+
+    public static int countBookingsByEmail(String email) {
+        Integer count = queryInt("""
+                SELECT COUNT(*)
+                FROM bookings b
+                JOIN users u ON u.id = b.users_id
+                WHERE LOWER(u.email) = LOWER(?)
+                """, email);
+        return count == null ? 0 : count;
+    }
+
     private static void update(String sql, Object... params) {
         try (Connection conn = getConnection(); PreparedStatement statement = conn.prepareStatement(sql)) {
             bind(statement, params);

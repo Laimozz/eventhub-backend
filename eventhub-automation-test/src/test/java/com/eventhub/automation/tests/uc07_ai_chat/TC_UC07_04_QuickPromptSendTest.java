@@ -32,8 +32,8 @@ public class TC_UC07_04_QuickPromptSendTest extends AiChatTestSupport {
         Assert.assertFalse(chatbot.getLastAssistantMessageText().isEmpty(),
                 "Nội dung câu trả lời của trợ lý AI không được rỗng");
 
-        // Xác nhận hội thoại mới đã được lưu trong CSDL
-        Assert.assertTrue(AiChatTestData.countConversations(email, "CUSTOMER") >= conversationsBefore + 1,
-                "Phải lưu cuộc hội thoại mới vào bảng ai_conversations");
+        // Xác nhận hội thoại mới đã được lưu trong CSDL (đúng +1 hội thoại, không tạo trùng)
+        Assert.assertEquals(AiChatTestData.countConversations(email, "CUSTOMER"), conversationsBefore + 1,
+                "Gửi 1 câu hỏi gợi ý phải lưu chính xác thêm 1 cuộc hội thoại mới vào bảng ai_conversations");
     }
 }

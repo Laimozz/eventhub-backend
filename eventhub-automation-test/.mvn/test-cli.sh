@@ -17,22 +17,25 @@ uc_label() {
     06) echo "Xem va quan ly thong bao (Notifications)" ;;
     07) echo "Chat voi AI (AI Assistant Chatbot)" ;;
     08) echo "Tim kiem va loc su kien (Explore)" ;;
-    09) echo "Ve dien tu & QR Code (My Tickets)" ;;
-    10) echo "Lich su & Chi tiet Booking" ;;
+    09) echo "Phe duyet rut tien (Admin Payout)" ;;
+    10) echo "Admin quan ly nguoi dung (Users)" ;;
     11) echo "Dat ve & Thanh toan (Booking)" ;;
-    12) echo "Ban to chuc tao su kien (Create Event)" ;;
-    13) echo "Phan cong nhan vien (Staff Dispatch)" ;;
-    14) echo "Huy su kien (Cancel Event)" ;;
-    15) echo "Yeu cau rut tien (Organizer Wallet)" ;;
+    12) echo "Xem lich su & chi tiet Booking" ;;
+    13) echo "Xem ve dien tu & ma QR (My Tickets)" ;;
+    14) echo "Xem su kien duoc phan cong (Staff Events)" ;;
+    15) echo "Quan ly danh muc su kien (Categories)" ;;
     16) echo "Soat ve & Check-in QR (Staff)" ;;
-    17) echo "Admin quan ly nguoi dung (Users)" ;;
-    18) echo "Quan ly danh muc su kien (Categories)" ;;
-    19) echo "Phe duyet su kien (Event Approval)" ;;
-    20) echo "Hoan tien su kien huy (Refunds)" ;;
-    21) echo "Phe duyet rut tien (Admin Payout)" ;;
+    17) echo "Ban to chuc tao su kien (Create Event)" ;;
+    18) echo "Xem va chinh sua su kien (Edit Event)" ;;
+    19) echo "Huy su kien (Cancel Event)" ;;
+    20) echo "Quan ly nhan vien su kien (Event Staff)" ;;
+    21) echo "Quan ly don dat ve (Organizer Bookings)" ;;
     22) echo "Bao cao ban to chuc (Organizer Reports)" ;;
-    23) echo "Chinh sua su kien (Edit Event)" ;;
-    24) echo "Dashboard & Thong ke Admin" ;;
+    23) echo "Quan ly vi va yeu cau rut tien (Organizer Wallet)" ;;
+    24) echo "Tro ly AI phan tich du lieu (AI Data Assistant)" ;;
+    25) echo "Phe duyet su kien (Event Approval)" ;;
+    26) echo "Hoan tien su kien da huy (Cancelled Event Refunds)" ;;
+    27) echo "Dashboard & Thong ke Admin" ;;
     *) echo "" ;;
   esac
 }
@@ -59,7 +62,7 @@ show_usage() {
   echo "Vi du:    ./mvnw test UC01 headless fast"
   echo ""
   total=0
-  for code in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do
+  for code in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27; do
     cnt=$(find "$TESTS_ROOT" -maxdepth 2 -type f -name "TC_UC${code}_*.java" 2>/dev/null | wc -l | tr -d ' ')
     total=$((total + cnt))
     printf "  UC%s  (%2s tests)  - %s\n" "$code" "$cnt" "$(uc_label "$code")"

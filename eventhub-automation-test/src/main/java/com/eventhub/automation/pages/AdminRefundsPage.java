@@ -3,43 +3,44 @@ package com.eventhub.automation.pages;
 import com.eventhub.automation.config.ConfigurationManager;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.WebElement;
 
-import java.util.List;
+import java.time.Duration;
 
+/**
+ * Page Object cho trang Danh sách sự kiện đã hủy của Admin (/admin/refunds - RefundEventsPage.tsx).
+ */
 public class AdminRefundsPage extends BasePage {
 
-    private final By pageTitle = By.xpath("//h1[contains(text(), 'Sự kiện đã hủy')]");
+    private final By pageTitle = By.xpath("//h1[normalize-space()='Sự kiện đã hủy']");
     private final By tableRows = By.cssSelector("table tbody tr");
-    private final By detailLinks = By.xpath("//table//a[contains(text(), 'Xem giao dịch')]");
+    private final By emptyMessage = By.xpath("//p[contains(., 'Chưa có sự kiện đã hủy')]");
 
     public AdminRefundsPage(WebDriver driver) {
         super(driver);
     }
 
     public AdminRefundsPage open() {
-        open(ConfigurationManager.getBaseUrl() + "/admin/refunds");
+        super.open(ConfigurationManager.getBaseUrl() + "/admin/refunds");
+        return waitUntilLoaded();
+    }
+
+    public AdminRefundsPage waitUntilLoaded() {
         waitForVisibility(pageTitle);
+        waitInstant(Duration.ofSeconds(15), d -> !d.findElements(tableRows).isEmpty()
+                || !d.findElements(emptyMessage).isEmpty());
         return this;
     }
 
+    public boolean isLoaded() {
+        return isDisplayed(pageTitle);
+    }
+
     public int getCanceledEventsCount() {
-        List<WebElement> rows = driver.findElements(tableRows);
-        return rows.size();
+        return findElementsInstant(tableRows).size();
     }
 
-    public int getRefundEventsCount() {
-        return getCanceledEventsCount();
-    }
-
-    public void clickFirstEventRefundDetail() {
-        List<WebElement> links = driver.findElements(detailLinks);
-        if (!links.isEmpty()) {
-            WebElement firstLink = links.get(0);
-            highlightElement(firstLink);
-            firstLink.click();
-            delay();
-        }
+    public void openRefundDetailForEvent(int eventId) {
+        By link = By.cssSelector("a[href='/admin/refunds/" + eventId + "']");
+        click(link);
     }
 }
-

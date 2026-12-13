@@ -66,8 +66,22 @@ public class CustomerHeaderComponent extends BasePage {
         return isDisplayed(myBookingsMenuItem);
     }
 
+    public void clickMyBookingsMenuItem() {
+        if (!isDisplayed(myBookingsMenuItem)) {
+            openAccountMenu();
+        }
+        click(myBookingsMenuItem);
+    }
+
     public boolean isMyTicketsItemDisplayed() {
         return isDisplayed(myTicketsMenuItem);
+    }
+
+    public void clickMyTicketsMenuItem() {
+        if (!isDisplayed(myTicketsMenuItem)) {
+            openAccountMenu();
+        }
+        click(myTicketsMenuItem);
     }
 
     public boolean isNotificationsItemDisplayed() {
