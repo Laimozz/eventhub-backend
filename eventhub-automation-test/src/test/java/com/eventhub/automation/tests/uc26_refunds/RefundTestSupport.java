@@ -5,17 +5,43 @@ import com.eventhub.automation.config.ConfigurationManager;
 import com.eventhub.automation.pages.LoginPage;
 import org.openqa.selenium.JavascriptExecutor;
 import org.testng.Assert;
+import org.testng.annotations.AfterMethod;
 
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Lớp nền cho bộ test UC26 - Hoàn tiền sự kiện đã hủy (Admin).
  */
 public abstract class RefundTestSupport extends BaseTest {
+
+    private final List<EventBackup> modifiedEvents = new ArrayList<>();
+
+    @AfterMethod(alwaysRun = true)
+    public void restoreModifiedEvents() {
+        if (modifiedEvents.isEmpty()) {
+            return;
+        }
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(
+                     "UPDATE events SET status = ?, cancel_reason = ? WHERE id = ?")) {
+            for (EventBackup backup : modifiedEvents) {
+                ps.setString(1, backup.status());
+                ps.setString(2, backup.cancelReason());
+                ps.setInt(3, backup.eventId());
+                ps.executeUpdate();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Lỗi khôi phục trạng thái sự kiện sau test UC26: " + e.getMessage(), e);
+        } finally {
+            modifiedEvents.clear();
+        }
+    }
 
     protected Connection getConnection() throws SQLException {
         return DriverManager.getConnection(
@@ -130,6 +156,14 @@ public abstract class RefundTestSupport extends BaseTest {
     }
 
     private void markEventCanceled(Connection conn, int eventId) throws SQLException {
+        try (PreparedStatement sel = conn.prepareStatement("SELECT status, cancel_reason FROM events WHERE id = ?")) {
+            sel.setInt(1, eventId);
+            try (ResultSet rs = sel.executeQuery()) {
+                if (rs.next()) {
+                    modifiedEvents.add(new EventBackup(eventId, rs.getString("status"), rs.getString("cancel_reason")));
+                }
+            }
+        }
         try (PreparedStatement upd = conn.prepareStatement(
                 "UPDATE events SET status = 'CANCELED', cancel_reason = 'Hủy sự kiện kiểm thử hoàn tiền UC26' WHERE id = ?")) {
             upd.setInt(1, eventId);
@@ -201,6 +235,9 @@ public abstract class RefundTestSupport extends BaseTest {
     }
 
     protected record RefundableTarget(int eventId, int paymentId, int customerId) {
+    }
+
+    private record EventBackup(int eventId, String status, String cancelReason) {
     }
 }
 
