@@ -70,6 +70,18 @@ public class BookingCheckoutPage extends BasePage {
         return getText(holdNotice);
     }
 
+    /** Đọc nội dung thông báo giữ vé ngay lập tức (không chờ nếu đơn đã tự chuyển sang Hết hạn). */
+    public String getHoldNoticeTextIfDisplayed() {
+        try {
+            var elements = findElementsInstant(holdNotice);
+            if (!elements.isEmpty() && elements.get(0).isDisplayed()) {
+                return elements.get(0).getText().trim();
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
+    }
+
     /** Thời gian giữ vé còn lại, tính bằng giây, đọc từ đồng hồ mm:ss. */
     public int getHoldSecondsLeft() {
         String[] parts = getText(holdTimer).split(":");
@@ -78,6 +90,17 @@ public class BookingCheckoutPage extends BasePage {
 
     public void waitForHoldTimer(String expected) {
         wait.until(ExpectedConditions.textToBePresentInElementLocated(holdTimer, expected));
+    }
+
+    /** Chờ tự nhiên đến khi đồng hồ đếm ngược chạm 00:00 hoặc đơn chuyển sang trạng thái Hết hạn. */
+    public void waitForHoldTimerOrExpired(Duration timeout) {
+        new WebDriverWait(driver, timeout, Duration.ofMillis(250)).until(d -> {
+            if (!findElementsInstant(selectAgainLink).isEmpty()) {
+                return true;
+            }
+            var timers = findElementsInstant(holdTimer);
+            return !timers.isEmpty() && timers.get(0).getText().contains("00:00");
+        });
     }
 
     public WebElement getFullNameInput() {

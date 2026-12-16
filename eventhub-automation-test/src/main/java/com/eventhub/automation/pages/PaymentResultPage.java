@@ -51,4 +51,15 @@ public class PaymentResultPage extends BasePage {
     public void clickBookingDetail() {
         click(bookingDetailLink);
     }
+
+    public void clickRetryPayment() {
+        click(retryPaymentLink);
+    }
+
+    public String waitForErrorAlert() {
+        By alert = By.cssSelector("[role='alert']");
+        return new WebDriverWait(driver, Duration.ofSeconds(15), Duration.ofMillis(200))
+                .until(ExpectedConditions.visibilityOfElementLocated(alert))
+                .getText().trim();
+    }
 }

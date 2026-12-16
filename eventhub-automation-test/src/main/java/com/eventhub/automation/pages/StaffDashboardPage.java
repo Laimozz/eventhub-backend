@@ -82,6 +82,8 @@ public class StaffDashboardPage extends BasePage {
             WebElement firstLink = links.get(0);
             highlightElement(firstLink);
             firstLink.click();
+            waitInstant(Duration.ofSeconds(10), d -> d.getCurrentUrl().contains("/staff/events/"));
+            new StaffEventTicketsPage(driver).waitUntilLoaded();
             delay();
         }
     }

@@ -147,8 +147,10 @@ public class ExplorePage extends BasePage {
         ((JavascriptExecutor) driver).executeScript(
                 "var el = arguments[0];" +
                 "var val = arguments[1];" +
+                "var lastVal = el.value;" +
                 "var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;" +
                 "setter.call(el, val);" +
+                "if (el._valueTracker) { el._valueTracker.setValue(lastVal); }" +
                 "el.dispatchEvent(new Event('input', { bubbles: true }));" +
                 "el.dispatchEvent(new Event('change', { bubbles: true }));",
                 elem, isoDate);

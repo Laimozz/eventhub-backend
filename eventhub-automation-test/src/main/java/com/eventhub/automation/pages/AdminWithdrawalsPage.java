@@ -4,6 +4,7 @@ import com.eventhub.automation.config.ConfigurationManager;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.Select;
 
 import java.util.List;
 
@@ -16,7 +17,7 @@ public class AdminWithdrawalsPage extends BasePage {
     private final By paginationText = By.xpath("//div[contains(@class, 'pagination')]//span");
     private final By nextButton = By.xpath("//div[contains(@class, 'pagination')]//button[contains(text(), 'Sau')]");
     private final By prevButton = By.xpath("//div[contains(@class, 'pagination')]//button[contains(text(), 'Trước')]");
-    private final By statusBadges = By.xpath("//table tbody tr td span[contains(@class, 'badge')]");
+    private final By statusBadges = By.xpath("//table//tbody//tr//td//span[contains(@class, 'badge')]");
     private final By emptyMessage = By.cssSelector("p[class*='empty']");
 
     public AdminWithdrawalsPage(WebDriver driver) {
@@ -36,7 +37,9 @@ public class AdminWithdrawalsPage extends BasePage {
     public void filterStatus(String status) {
         WebElement selectElem = waitForVisibility(statusSelect);
         highlightElement(selectElem);
-        selectElem.sendKeys(status);
+        new Select(selectElem).selectByValue(status);
+        waitInstant(java.time.Duration.ofSeconds(10), d ->
+                d.findElements(By.xpath("//*[contains(text(), 'Đang tải')]")).isEmpty());
         delay();
     }
 
@@ -65,6 +68,11 @@ public class AdminWithdrawalsPage extends BasePage {
 
     public String getPaginationText() {
         return getText(paginationText);
+    }
+
+    public boolean isNextPageEnabled() {
+        List<WebElement> btns = driver.findElements(nextButton);
+        return !btns.isEmpty() && btns.get(0).isDisplayed() && btns.get(0).isEnabled();
     }
 
     public void clickNextPage() {

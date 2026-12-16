@@ -171,6 +171,193 @@ public final class BookingTestData {
         return count == null ? 0 : count;
     }
 
+    /**
+     * Trả về id sự kiện miễn phí đang mở bán; nếu sự kiện seed đã qua ngày thì tự tạo 1 sự kiện
+     * miễn phí tạm (có 1 loại vé "Tiêu chuẩn" giá 0 ₫, 50 vé) để DatabaseCleaner tự dọn sau test.
+     */
+    public static int ensureBookableFreeEventId() {
+        String findSql = """
+                SELECT e.id FROM events e
+                JOIN ticket_types tt ON tt.events_id = e.id
+                WHERE e.status = 'APPROVED'
+                  AND e.start_time > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+                  AND tt.status = 'ACTIVE'
+                  AND tt.price = 0
+                  AND tt.remaining_quantity > 0
+                  AND tt.sale_start_time <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+                  AND tt.sale_end_time > (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+                ORDER BY CASE WHEN e.name = ? THEN 0 ELSE 1 END, e.id
+                LIMIT 1
+                """;
+        Integer existing = queryInt(findSql, FREE_EVENT);
+        if (existing != null) {
+            return existing;
+        }
+        try (Connection conn = getConnection()) {
+            int eventId;
+            String insertEvent = """
+                    INSERT INTO events (categories_id, organizer_id, venues_id, name, description,
+                                        banner_image_url, thumbnail_image_url, status, version,
+                                        start_time, end_time, created_at, updated_at)
+                    SELECT (SELECT id FROM categories ORDER BY id LIMIT 1),
+                           (SELECT id FROM users WHERE role = 'ORGANIZER' AND status = 'ACTIVE' ORDER BY id LIMIT 1),
+                           (SELECT id FROM venues ORDER BY id LIMIT 1),
+                           ?, 'Sự kiện miễn phí phục vụ kiểm thử tự động',
+                           'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=80',
+                           'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=600&q=80',
+                           'APPROVED', 0,
+                           (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '10 days',
+                           (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '10 days 3 hours',
+                           (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
+                           (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+                    RETURNING id
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(insertEvent)) {
+                ps.setString(1, "Sự kiện Miễn phí Auto " + System.currentTimeMillis());
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    eventId = rs.getInt(1);
+                }
+            }
+            String insertTicket = """
+                    INSERT INTO ticket_types (events_id, name, description, image_url, price, quantity,
+                                              remaining_quantity, reserved_quantity, status,
+                                              sale_start_time, sale_end_time)
+                    VALUES (?, ?, 'Vé miễn phí mở cửa tự do',
+                            'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=400&q=80',
+                            0, 50, 50, 0, 'ACTIVE',
+                            (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '1 day',
+                            (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '9 days')
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(insertTicket)) {
+                ps.setInt(1, eventId);
+                ps.setString(2, STANDARD);
+                ps.executeUpdate();
+            }
+            return eventId;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Không tạo được sự kiện miễn phí kiểm thử: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Tạo 1 sự kiện tạm có đúng {@code ticketCount} vé để test chịu tải đồng thời (DatabaseCleaner tự rollback sau test).
+     */
+    public static TempEventTickets createTempEventWithTickets(String eventName, int ticketCount, long priceVnd) {
+        try (Connection conn = getConnection()) {
+            int eventId;
+            String insertEvent = """
+                    INSERT INTO events (categories_id, organizer_id, venues_id, name, description,
+                                        banner_image_url, thumbnail_image_url, status, version,
+                                        start_time, end_time, created_at, updated_at)
+                    SELECT (SELECT id FROM categories ORDER BY id LIMIT 1),
+                           (SELECT id FROM users WHERE role = 'ORGANIZER' AND status = 'ACTIVE' ORDER BY id LIMIT 1),
+                           (SELECT id FROM venues ORDER BY id LIMIT 1),
+                           ?, 'Sự kiện tạm phục vụ kiểm thử tải đặt vé đồng thời',
+                           'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=1200&q=80',
+                           'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=600&q=80',
+                           'APPROVED', 0,
+                           (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '10 days',
+                           (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '10 days 3 hours',
+                           (CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
+                           (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+                    RETURNING id
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(insertEvent)) {
+                ps.setString(1, eventName);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    eventId = rs.getInt(1);
+                }
+            }
+            int ticketTypeId;
+            String insertTicket = """
+                    INSERT INTO ticket_types (events_id, name, description, image_url, price, quantity,
+                                              remaining_quantity, reserved_quantity, status,
+                                              sale_start_time, sale_end_time)
+                    VALUES (?, 'Vé Flash Sale', 'Vé giới hạn số lượng cho kiểm thử đồng thời',
+                            'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?auto=format&fit=crop&w=400&q=80',
+                            ?, ?, ?, 0, 'ACTIVE',
+                            (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '1 day',
+                            (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '9 days')
+                    RETURNING id
+                    """;
+            try (PreparedStatement ps = conn.prepareStatement(insertTicket)) {
+                ps.setInt(1, eventId);
+                ps.setLong(2, priceVnd);
+                ps.setInt(3, ticketCount);
+                ps.setInt(4, ticketCount);
+                try (ResultSet rs = ps.executeQuery()) {
+                    rs.next();
+                    ticketTypeId = rs.getInt(1);
+                }
+            }
+            return new TempEventTickets(eventId, ticketTypeId);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Không tạo được sự kiện kiểm thử tải: " + e.getMessage(), e);
+        }
+    }
+
+    public static int getReservedQuantity(int ticketTypeId) {
+        return queryInt("SELECT reserved_quantity FROM ticket_types WHERE id = ?", ticketTypeId);
+    }
+
+    public static int countBookingsByEventId(int eventId) {
+        Integer count = queryInt("SELECT COUNT(*) FROM bookings WHERE events_id = ?", eventId);
+        return count == null ? 0 : count;
+    }
+
+    public record TempEventTickets(int eventId, int ticketTypeId) {
+    }
+
+    public static int findCanceledEventId() {
+        Integer id = queryInt("SELECT id FROM events WHERE status = 'CANCELED' ORDER BY id LIMIT 1");
+        if (id == null) {
+            throw new SkipException("Không tìm thấy sự kiện trạng thái CANCELED trong CSDL.");
+        }
+        return id;
+    }
+
+    public static int getEventOrganizerId(int eventId) {
+        return queryInt("SELECT organizer_id FROM events WHERE id = ?", eventId);
+    }
+
+    public static int getUserIdByEmail(String email) {
+        return queryInt("SELECT id FROM users WHERE LOWER(email) = LOWER(?)", email);
+    }
+
+    public static int countNotificationsByTypeForUser(int userId, String type) {
+        Integer count = queryInt("SELECT COUNT(*) FROM notifications WHERE users_id = ? AND type = ?", userId, type);
+        return count == null ? 0 : count;
+    }
+
+    public static FinanceRecord findPaymentFinanceByBookingId(int bookingId) {
+        String sql = """
+                SELECT pf.gross_amount, pf.platform_fee, pf.organizer_amount
+                FROM payment_finances pf
+                JOIN payments p ON p.id = pf.payments_id
+                WHERE p.bookings_id = ? AND p.status = 'SUCCESS'
+                ORDER BY p.id DESC
+                LIMIT 1
+                """;
+        try (Connection conn = getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, bookingId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) return null;
+                return new FinanceRecord(
+                        rs.getBigDecimal("gross_amount").longValue(),
+                        rs.getBigDecimal("platform_fee").longValue(),
+                        rs.getBigDecimal("organizer_amount").longValue()
+                );
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Không truy vấn được payment_finances: " + e.getMessage(), e);
+        }
+    }
+
+    public record FinanceRecord(long grossAmount, long platformFee, long organizerAmount) {
+    }
+
     private static void update(String sql, Object... params) {
         try (Connection conn = getConnection(); PreparedStatement statement = conn.prepareStatement(sql)) {
             bind(statement, params);

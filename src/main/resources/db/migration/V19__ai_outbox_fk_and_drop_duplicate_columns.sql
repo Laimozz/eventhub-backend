@@ -81,9 +81,12 @@ ALTER TABLE users DROP COLUMN IF EXISTS preferred_categories;
 
 -- ---------- 4. Mã chuyển khoản trùng ở withdrawal_requests ----------
 -- Yêu cầu đã duyệt có mã mà chưa có giao dịch chi trả mang mã đó thì tạo giao dịch trước, không mất mã
-INSERT INTO payout_transactions (withdrawal_requests_id, amount, transaction_code, status, initiated_at, completed_at)
+INSERT INTO payout_transactions (withdrawal_requests_id, amount, transaction_code, status, initiated_at, completed_at, created_at, updated_at)
 SELECT w.id, w.amount, w.transaction_code, 'COMPLETED',
-       COALESCE(w.processed_at, w.updated_at), COALESCE(w.processed_at, w.updated_at)
+       COALESCE(w.processed_at, w.updated_at, CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
+       COALESCE(w.processed_at, w.updated_at, CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
+       COALESCE(w.processed_at, w.updated_at, CURRENT_TIMESTAMP AT TIME ZONE 'UTC'),
+       COALESCE(w.processed_at, w.updated_at, CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
 FROM withdrawal_requests w
 WHERE w.status = 'APPROVED' AND w.transaction_code IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM payout_transactions p WHERE p.transaction_code = w.transaction_code);

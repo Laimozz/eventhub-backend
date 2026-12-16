@@ -35,7 +35,7 @@ public class OrganizerWalletPage extends BasePage {
     private final By btnCreateWithdrawal = By.cssSelector("button[class*='btnCreateWithdrawal']");
     private final By modalBox = By.cssSelector("div[class*='modalBox']");
     private final By modalTitle = By.cssSelector("div[class*='modalBox'] h3[class*='modalTitle']");
-    private final By modalCloseBtn = By.cssSelector("div[class*='modalBox'] button[class*='modalClose']");
+    private final By modalCloseBtn = By.cssSelector("div[class*='modalBox'] div[class*='modalHeader'] button");
     private final By modalErrorBox = By.cssSelector("div[class*='modalBox'] div[class*='errorBox']");
     private final By amountInput = By.cssSelector("div[class*='modalBox'] input[type='number']");
     private final By bankSelect = By.cssSelector("div[class*='modalBox'] select");

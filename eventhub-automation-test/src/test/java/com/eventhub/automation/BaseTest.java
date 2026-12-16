@@ -23,33 +23,44 @@ public abstract class BaseTest {
 
     private DatabaseCleaner.Snapshot testSnapshot;
 
+    /** Override trả về false ở các test tải API thuần (không cần mở cửa sổ Chrome). */
+    protected boolean shouldInitBrowser() {
+        return true;
+    }
+
     @BeforeMethod(alwaysRun = true)
     public void setUp() {
         if (ConfigurationManager.isDbRollbackEnabled()) {
             DatabaseCleaner.resetUserPasswords();
             testSnapshot = DatabaseCleaner.takeSnapshot();
         }
-        DriverManager.initDriver();
+        if (shouldInitBrowser()) {
+            DriverManager.initDriver();
+        }
     }
 
     @AfterMethod(alwaysRun = true)
     public void tearDown(ITestResult result) {
         try {
-            if (result.getStatus() == ITestResult.FAILURE) {
-                captureScreenshot(result.getName());
-            }
-            
-            // Tạm dừng trước khi đóng trình duyệt để người kiểm thử nhìn rõ kết quả cuối cùng
-            int delay = ConfigurationManager.getStepDelay();
-            if (delay > 0) {
-                try {
-                    Thread.sleep(delay);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
+            if (shouldInitBrowser()) {
+                if (result.getStatus() == ITestResult.FAILURE) {
+                    captureScreenshot(result.getName());
+                }
+
+                // Tạm dừng trước khi đóng trình duyệt để người kiểm thử nhìn rõ kết quả cuối cùng
+                int delay = ConfigurationManager.getStepDelay();
+                if (delay > 0) {
+                    try {
+                        Thread.sleep(delay);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
                 }
             }
         } finally {
-            DriverManager.quitDriver();
+            if (shouldInitBrowser()) {
+                DriverManager.quitDriver();
+            }
             // Tự động rollback dữ liệu phát sinh trong test case về trạng thái trước test
             if (ConfigurationManager.isDbRollbackEnabled() && testSnapshot != null) {
                 DatabaseCleaner.rollbackToSnapshot(testSnapshot);

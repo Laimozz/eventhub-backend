@@ -32,6 +32,7 @@ import java.util.stream.Collectors;
 public final class VnPaySimulator {
 
     public static final String RESPONSE_SUCCESS = "00";
+    public static final String RESPONSE_PAYMENT_EXPIRED = "11";
     public static final String RESPONSE_CUSTOMER_CANCELED = "24";
     public static final String TRANSACTION_SUCCESS = "00";
     public static final String TRANSACTION_FAILED = "02";
@@ -80,10 +81,15 @@ public final class VnPaySimulator {
 
     /** Builds the signed callback query VNPay would send for the given result. */
     public String signedResultQuery(String responseCode, String transactionStatus) {
+        return signedResultQueryWithAmount(responseCode, transactionStatus, paymentRequest.get("vnp_Amount"));
+    }
+
+    /** Builds a signed callback query with a custom vnp_Amount (e.g. to test amount tampering rejection). */
+    public String signedResultQueryWithAmount(String responseCode, String transactionStatus, String vnpAmount) {
         Map<String, String> result = new TreeMap<>();
         result.put("vnp_TmnCode", paymentRequest.get("vnp_TmnCode"));
         result.put("vnp_TxnRef", paymentRequest.get("vnp_TxnRef"));
-        result.put("vnp_Amount", paymentRequest.get("vnp_Amount"));
+        result.put("vnp_Amount", vnpAmount);
         result.put("vnp_ResponseCode", responseCode);
         result.put("vnp_TransactionStatus", transactionStatus);
         result.put("vnp_BankCode", "NCB");
@@ -96,6 +102,16 @@ public final class VnPaySimulator {
                 .map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue()))
                 .collect(Collectors.joining("&"));
         return query + "&vnp_SecureHash=" + sign(query);
+    }
+
+    /** Builds a callback query with a tampered 128-hex vnp_SecureHash to test signature verification. */
+    public String tamperedSignatureQuery(String responseCode, String transactionStatus) {
+        String valid = signedResultQuery(responseCode, transactionStatus);
+        int hashIdx = valid.lastIndexOf("&vnp_SecureHash=");
+        String prefix = valid.substring(0, hashIdx + "&vnp_SecureHash=".length());
+        String originalHash = valid.substring(hashIdx + "&vnp_SecureHash=".length());
+        char flipped = originalHash.charAt(0) == 'a' ? 'b' : 'a';
+        return prefix + flipped + originalHash.substring(1);
     }
 
     /**

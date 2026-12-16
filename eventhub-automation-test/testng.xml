@@ -8,165 +8,86 @@
         </classes>
     </test>
 
-    <test name="UC01 - Dang Ky (Register)">
+    <!-- 01-02: Guest -->
+    <test name="01 - Dang ky tai khoan">
         <packages>
-            <package name="com.eventhub.automation.tests.uc01_register"/>
+            <package name="com.eventhub.automation.tests.register"/>
         </packages>
     </test>
 
-    <test name="UC02 - Dang Nhap (Login)">
+    <test name="02 - Dang nhap">
         <packages>
-            <package name="com.eventhub.automation.tests.uc02_login"/>
+            <package name="com.eventhub.automation.tests.login"/>
         </packages>
     </test>
 
-    <test name="UC03 - Dang Xuat (Logout)">
+    <!-- 03-05: Customer -->
+    <test name="03 - Tim kiem va loc su kien">
         <packages>
-            <package name="com.eventhub.automation.tests.uc03_logout"/>
+            <package name="com.eventhub.automation.tests.explore"/>
         </packages>
     </test>
 
-    <test name="UC04 - Quan Ly Thong Tin Ca Nhan (Profile)">
+    <test name="04 - Dat ve va thanh toan">
         <packages>
-            <package name="com.eventhub.automation.tests.uc04_profile"/>
+            <package name="com.eventhub.automation.tests.booking"/>
         </packages>
     </test>
 
-    <test name="UC05 - Doi Mat Khau (Change Password)">
+    <test name="05 - Xem ve dien tu va ma QR">
         <packages>
-            <package name="com.eventhub.automation.tests.uc05_change_password"/>
+            <package name="com.eventhub.automation.tests.my_tickets"/>
         </packages>
     </test>
 
-    <test name="UC06 - Xem Va Quan Ly Thong Bao (Notifications)">
+    <!-- 06: Staff -->
+    <test name="06 - Soat ve (Check-in)">
         <packages>
-            <package name="com.eventhub.automation.tests.uc06_notifications"/>
+            <package name="com.eventhub.automation.tests.staff_checkin"/>
         </packages>
     </test>
 
-    <test name="UC07 - Chat Voi AI (AI Assistant Chatbot)">
+    <!-- 07-10: Organizer -->
+    <test name="07 - Tao su kien">
         <packages>
-            <package name="com.eventhub.automation.tests.uc07_ai_chat"/>
+            <package name="com.eventhub.automation.tests.create_event"/>
         </packages>
     </test>
 
-    <test name="UC08 - Tim Kiem Va Loc Su Kien (Explore)">
+    <test name="08 - Huy su kien">
         <packages>
-            <package name="com.eventhub.automation.tests.uc08_explore"/>
+            <package name="com.eventhub.automation.tests.cancel_event"/>
         </packages>
     </test>
 
-    <test name="UC09 - Duyet Yeu Cau Rut Tien (Admin Payout)">
+    <test name="09 - Quan ly don dat ve">
         <packages>
-            <package name="com.eventhub.automation.tests.uc09_admin_payout"/>
+            <package name="com.eventhub.automation.tests.organizer_bookings"/>
         </packages>
     </test>
 
-    <test name="UC10 - Quan Tri Nguoi Dung (Admin Users)">
+    <test name="10 - Quan ly vi va yeu cau rut tien">
         <packages>
-            <package name="com.eventhub.automation.tests.uc10_admin_users"/>
+            <package name="com.eventhub.automation.tests.organizer_wallet"/>
         </packages>
     </test>
 
-    <test name="UC11 - Dat Ve Thanh Toan (Booking)">
+    <!-- 11-13: Admin -->
+    <test name="11 - Xet duyet su kien">
         <packages>
-            <package name="com.eventhub.automation.tests.uc11_booking"/>
+            <package name="com.eventhub.automation.tests.admin_event_approval"/>
         </packages>
     </test>
 
-    <test name="UC12 - Xem Lich Su Va Chi Tiet Booking (Booking History)">
+    <test name="12 - Xet duyet yeu cau rut tien">
         <packages>
-            <package name="com.eventhub.automation.tests.uc12_bookings"/>
+            <package name="com.eventhub.automation.tests.admin_payout"/>
         </packages>
     </test>
 
-    <test name="UC13 - Xem Ve Dien Tu Va Ma QR (My Tickets &amp; QR)">
+    <test name="13 - Hoan tien su kien da huy">
         <packages>
-            <package name="com.eventhub.automation.tests.uc13_tickets"/>
-        </packages>
-    </test>
-
-    <test name="UC14 - Xem Su Kien Duoc Phan Cong (Staff Events)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc14_staff_events"/>
-        </packages>
-    </test>
-
-    <test name="UC15 - Quan Ly Danh Muc Su Kien (Admin Categories)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc15_admin_categories"/>
-        </packages>
-    </test>
-
-    <test name="UC16 - Quet QR Check In Ve (Staff Check-in)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc16_checkin"/>
-        </packages>
-    </test>
-
-    <test name="UC17 - Tao Su Kien (Create Event)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc17_create_event"/>
-        </packages>
-    </test>
-
-    <test name="UC18 - Xem Va Chinh Sua Su Kien (Edit Event)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc18_edit_event"/>
-        </packages>
-    </test>
-
-    <test name="UC19 - Huy Su Kien (Cancel Event)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc19_cancel_event"/>
-        </packages>
-    </test>
-
-    <test name="UC20 - Quan Ly Nhan Vien Su Kien (Event Staff Management)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc20_staff_management"/>
-        </packages>
-    </test>
-
-    <test name="UC21 - Quan Ly Don Dat Ve (Organizer Bookings)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc21_organizer_bookings"/>
-        </packages>
-    </test>
-
-    <test name="UC22 - Bao Cao Thong Ke Ban To Chuc (Organizer Reports)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc22_organizer_reports"/>
-        </packages>
-    </test>
-
-    <test name="UC23 - Quan Ly Vi Va Yeu Cau Rut Tien (Organizer Wallet)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc23_withdrawal"/>
-        </packages>
-    </test>
-
-    <test name="UC24 - Su Dung Tro Ly AI Phan Tich Du Lieu (AI Data Assistant)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc24_ai_assistant"/>
-        </packages>
-    </test>
-
-    <test name="UC25 - Duyet Su Kien (Admin Event Approval)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc25_event_approval"/>
-        </packages>
-    </test>
-
-    <test name="UC26 - Hoan Tien Su Kien Da Huy (Cancelled Event Refunds)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc26_refunds"/>
-        </packages>
-    </test>
-
-    <test name="UC27 - Bao Cao Thong Ke Admin (Admin Dashboard)">
-        <packages>
-            <package name="com.eventhub.automation.tests.uc27_admin_dashboard"/>
+            <package name="com.eventhub.automation.tests.admin_refunds"/>
         </packages>
     </test>
 

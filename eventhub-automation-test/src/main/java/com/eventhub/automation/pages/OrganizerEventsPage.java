@@ -27,7 +27,7 @@ public class OrganizerEventsPage extends BasePage {
     private final By clearFilterButton = By.xpath("//button[normalize-space()='Bỏ bộ lọc']");
     private final By createNewEventLink = By.xpath("//a[contains(., 'Tạo sự kiện mới')]");
 
-    // Cancel event modal (giữ nguyên tương thích với uc25_cancel_event)
+    // Cancel event modal (giữ nguyên tương thích với package cancel_event)
     private final By cancelButtons = By.cssSelector("button[class*='cancelButton']");
     private final By cancelReasonTextarea = By.id("cancel-reason");
     private final By btnConfirmCancel = By.xpath("//button[contains(., 'Xác nhận hủy')]");
@@ -72,7 +72,7 @@ public class OrganizerEventsPage extends BasePage {
         }
     }
 
-    /** Giữ tương thích với uc25_cancel_event. */
+    /** Giữ tương thích với package cancel_event. */
     public int getEventsCount() {
         return driver.findElements(By.cssSelector("article, div[class*='eventCard']")).size();
     }

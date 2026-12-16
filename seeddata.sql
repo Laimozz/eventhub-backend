@@ -95,18 +95,15 @@ BEGIN
         (20, 'demo20.customer12@example.test', 'Lý Hoài Phong', 'CUSTOMER')
     ) AS accounts(n, email, full_name, role) ORDER BY n LOOP
         INSERT INTO users (email, password, full_name, phone, role, status, date_of_birth,
-                           gender, avatar_url, city, preferred_categories, created_at, updated_at)
+                           gender, avatar_url, city, created_at, updated_at)
         VALUES (row_data.email, demo_password, row_data.full_name,
                 '0908' || lpad(row_data.n::TEXT, 6, '0'), row_data.role, CASE WHEN row_data.n = 20 THEN 'LOCKED' ELSE 'ACTIVE' END,
                 DATE '1990-01-01' + row_data.n * 137,
                 CASE WHEN row_data.n % 2 = 0 THEN 'FEMALE' ELSE 'MALE' END,
                 photo_base || portraits[1 + (row_data.n - 1) % 4] || '?auto=format&fit=crop&w=200&q=75',
                 (ARRAY['Hồ Chí Minh','Hà Nội','Đà Nẵng'])[1 + (row_data.n - 1) % 3],
-                (ARRAY['Âm nhạc, Nghệ thuật','Công nghệ, Kinh doanh','Cộng đồng, Thể thao'])[1 + (row_data.n - 1) % 3],
                 seed_now - INTERVAL '90 days', seed_now - INTERVAL '1 day')
         RETURNING id INTO user_id;
-        INSERT INTO user_ai_sync_logs (users_id, action_type, status, updated_at)
-        VALUES (user_id, 'CREATE_USER', 'PENDING', seed_now);
         CASE row_data.role
             WHEN 'ADMIN' THEN admin_id := user_id;
             WHEN 'ORGANIZER' THEN organizer_ids := array_append(organizer_ids, user_id);
@@ -307,12 +304,13 @@ BEGIN
             IF i = 10 THEN
                 refund_status := CASE WHEN j IN (2,3) THEN 'COMPLETED' ELSE 'WAITING' END;
                 INSERT INTO refunds (payments_id, refund_transaction_id, amount, status, method,
-                                     requested_by, provider_reference, refunded_at, created_at, updated_at)
+                                     requested_by, provider_reference, refunded_at, retry_count, created_at, updated_at)
                 VALUES (payment_id, 'refund-' || payment_id, total, refund_status,
                         CASE WHEN refund_status = 'COMPLETED' THEN 'INTERNAL' END,
                         CASE WHEN refund_status = 'COMPLETED' THEN admin_id END,
                         CASE WHEN refund_status = 'COMPLETED' THEN 'RF-' || replace(gen_random_uuid()::text, '-', '') END,
                         CASE WHEN refund_status = 'COMPLETED' THEN seed_now - INTERVAL '12 hours' END,
+                        0,
                         seed_now - INTERVAL '1 day',
                         seed_now - CASE WHEN refund_status = 'COMPLETED' THEN INTERVAL '12 hours' ELSE INTERVAL '1 day' END);
                 IF refund_status = 'COMPLETED' THEN
@@ -395,12 +393,11 @@ BEGIN
         FOR j IN 1..4 LOOP
             total := CASE j WHEN 1 THEN 300000 WHEN 2 THEN 200000 ELSE 100000 END;
             INSERT INTO withdrawal_requests (organizer_wallets_id, processed_by, amount, bank_name, account_number,
-                                              status, requested_at, processed_at, reject_reason, transaction_code, created_at, updated_at)
+                                              status, requested_at, processed_at, reject_reason, created_at, updated_at)
             VALUES (wallet_ids[i], CASE WHEN j IN (1,3) THEN admin_id END, total, 'NCB', '00009900' || lpad(i::TEXT, 4, '0'),
                     CASE j WHEN 1 THEN 'APPROVED' WHEN 2 THEN 'PENDING' WHEN 3 THEN 'REJECTED' ELSE 'CANCELLED' END,
                     seed_now - INTERVAL '3 days', CASE WHEN j IN (1,3) THEN seed_now - INTERVAL '2 days' END,
                     CASE WHEN j = 3 THEN 'Thông tin tài khoản cần được xác minh lại.' END,
-                    CASE WHEN j = 1 THEN 'SEED-PAYOUT-' || wallet_ids[i] END,
                     seed_now - INTERVAL '3 days', CASE WHEN j = 2 THEN seed_now - INTERVAL '3 days' ELSE seed_now - INTERVAL '2 days' END)
             RETURNING id INTO withdrawal_id;
             IF j = 1 THEN
@@ -422,25 +419,6 @@ BEGIN
             END IF;
         END LOOP;
     END LOOP;
-
-    -- Browse and recommendation histories use the same IDs as the catalog and purchases.
-    recommended := ARRAY[event_ids[1],event_ids[2],event_ids[3],event_ids[4],event_ids[11],event_ids[12]];
-    FOR i IN 1..11 LOOP
-        FOR j IN 1..6 LOOP
-            INSERT INTO user_event_interactions (users_id, events_id, interaction_type, dwell_seconds, created_at)
-            VALUES (customer_ids[i], recommended[j],
-                    (ARRAY['VIEW','CLICK','SEARCH_CLICK'])[1 + (i+j) % 3], 8 + i*j, seed_now - (i+j)*INTERVAL '1 hour');
-        END LOOP;
-        j := 1 + (i-1) % 6;
-        SELECT min(created_at) INTO booked_at FROM bookings
-        WHERE users_id = customer_ids[i] AND events_id = recommended[j] AND status = 'PAID';
-        starts_at := coalesce(booked_at, seed_now - i * INTERVAL '1 hour') - INTERVAL '5 minutes';
-        INSERT INTO ai_recommendation_logs (users_id, recommended_ids, clicked_event_id, hit_rank, is_booked, created_at, clicked_at)
-        VALUES (customer_ids[i], recommended, recommended[j], j, booked_at IS NOT NULL, starts_at, starts_at + INTERVAL '1 minute');
-    END LOOP;
-    INSERT INTO ai_recommendation_logs (recommended_ids, created_at) VALUES (recommended, seed_now);
-    INSERT INTO user_event_interactions (users_id, events_id, interaction_type, dwell_seconds, created_at)
-    SELECT users_id, events_id, 'BOOK', 0, updated_at FROM bookings WHERE events_id = ANY(event_ids) AND status='PAID';
 
     FOR row_data IN SELECT * FROM (VALUES
         (customer_ids[1], 'CUSTOMER', 'Đi đâu cùng bạn bè?', 'Có hoạt động nào miễn phí không?',

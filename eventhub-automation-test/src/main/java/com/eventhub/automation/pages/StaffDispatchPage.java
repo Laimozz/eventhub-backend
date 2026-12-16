@@ -20,6 +20,7 @@ public class StaffDispatchPage extends BasePage {
 
     public StaffDispatchPage open() {
         open(ConfigurationManager.getBaseUrl() + "/organizer/staffs");
+        waitForVisibility(pageTitle);
         delay();
         return this;
     }

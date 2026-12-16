@@ -28,6 +28,16 @@ public class SelectTicketsPage extends BasePage {
         return waitUntilLoaded();
     }
 
+    public SelectTicketsPage openRaw(int eventId) {
+        open(ConfigurationManager.getBaseUrl() + "/customer/events/" + eventId + "/book");
+        return this;
+    }
+
+    public String waitForLoadError() {
+        By alert = By.cssSelector("[role='alert']");
+        return wait.until(ExpectedConditions.visibilityOfElementLocated(alert)).getText().trim();
+    }
+
     public SelectTicketsPage waitUntilLoaded() {
         waitForVisibility(pageTitle);
         waitForVisibility(continueButton);
@@ -59,9 +69,15 @@ public class SelectTicketsPage extends BasePage {
             if (!button.isEnabled()) {
                 break;
             }
+            ((org.openqa.selenium.JavascriptExecutor) driver)
+                    .executeScript("arguments[0].scrollIntoView({block: 'center', inline: 'center'});", button);
             highlightElement(button);
             int before = getQuantity(ticketType);
-            button.click();
+            try {
+                button.click();
+            } catch (org.openqa.selenium.WebDriverException e) {
+                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", button);
+            }
             wait.until(d -> getQuantity(ticketType) == before + 1);
             clicks++;
         }
@@ -71,14 +87,25 @@ public class SelectTicketsPage extends BasePage {
 
     /** Nhấn '+' nhanh (không delay quan sát) - dùng cho kịch bản cần chọn nhiều vé. */
     public int increaseQuickly(String ticketType, int times) {
-        int clicks = 0;
         WebElement button = waitForVisibility(increaseButton(ticketType));
-        for (int i = 0; i < times && button.isEnabled(); i++) {
-            button.click();
-            clicks++;
+        ((org.openqa.selenium.JavascriptExecutor) driver)
+                .executeScript("arguments[0].scrollIntoView({block: 'center', inline: 'center'});", button);
+        int startQty = getQuantity(ticketType);
+        int targetQty = startQty + times;
+        int attempts = 0;
+        int maxAttempts = times + 20;
+        while (getQuantity(ticketType) < targetQty && button.isEnabled() && attempts < maxAttempts) {
+            int before = getQuantity(ticketType);
+            try {
+                button.click();
+            } catch (org.openqa.selenium.WebDriverException e) {
+                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", button);
+            }
+            attempts++;
+            wait.until(d -> getQuantity(ticketType) > before || !button.isEnabled());
         }
         delay();
-        return clicks;
+        return getQuantity(ticketType) - startQty;
     }
 
     public boolean isIncreaseEnabled(String ticketType) {

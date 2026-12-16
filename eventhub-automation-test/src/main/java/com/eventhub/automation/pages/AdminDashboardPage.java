@@ -27,6 +27,9 @@ public class AdminDashboardPage extends BasePage {
 
     public AdminDashboardPage open() {
         open(ConfigurationManager.getBaseUrl() + "/admin/statistics");
+        waitForVisibility(headingTitle);
+        waitInstant(java.time.Duration.ofSeconds(15), d ->
+                d.findElements(By.xpath("//*[contains(normalize-space(), 'Đang tải dữ liệu')]")).isEmpty());
         return this;
     }
 
