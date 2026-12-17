@@ -1,4 +1,4 @@
--- EventHub local demo, PostgreSQL + Flyway V16. The single DO statement is atomic.
+-- EventHub local demo, PostgreSQL + Flyway V19. The single DO statement is atomic.
 -- Run against the migrated DB with psql -v ON_ERROR_STOP=1 -f seeddata.sql.
 -- Demo password: EventHub@123. The four entry points are demo20.admin@example.test,
 -- demo20.organizer1@example.test, demo20.staff1@example.test and demo20.customer1@example.test.
@@ -21,7 +21,6 @@ DECLARE
                               '1506794778202-cad84cf45f1d', '1524504388940-b1c1722653e1'];
     photo_base CONSTANT TEXT := 'https://images.unsplash.com/photo-';
     event_photo TEXT;
-    recommended INTEGER[];
     -- A compact, self-contained seating plan for the concert venues (VARCHAR(255)).
     seating_plan CONSTANT TEXT := 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 90"><path fill="ivory" d="M0 0h180v90H0z"/><g text-anchor="middle"><text x="90" y="20">SAN KHAU</text><text x="90" y="48">VIP</text><text x="90" y="76">GA</text></g></svg>';
     admin_id INTEGER;
