@@ -8,14 +8,8 @@
 -- Ảnh sự kiện: https://unsplash.com/ (mã ảnh ở từng sự kiện). Chân dung: https://randomuser.me/photos/
 -- Sơ đồ: Jucasex, Plan seats, bản PNG nguyên gốc do Wikimedia kết xuất, CC BY-SA 3.0
 -- https://commons.wikimedia.org/wiki/File:Plan_seats.svg • https://creativecommons.org/licenses/by-sa/3.0/
-
 DO $eventhub$
 DECLARE
-    t0 CONSTANT timestamp := date_trunc('second', CURRENT_TIMESTAMP AT TIME ZONE 'UTC');
-    local_day CONSTANT timestamp := date_trunc('day', t0 + interval '7 hours') - interval '7 hours';
-    plan_image CONSTANT text := 'https://res.cloudinary.com/du5pmld46/image/upload/v1797429171/eventhub/events/afbdd575-2b12-42b4-8f59-6b2321af2ebc.png';
-    admin_id integer;
-    orgs integer[] := '{}';
     staff integer[] := '{}';
     customers integer[] := '{}';
     cats integer[] := '{}';
