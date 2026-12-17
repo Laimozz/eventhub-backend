@@ -159,6 +159,18 @@ public interface StaffTicketRepository extends JpaRepository<Ticket, Integer> {
             @Param("eventId") Integer eventId
     );
 
+    @Query(value = """
+            SELECT t.* FROM tickets t
+            JOIN booking_items bi ON t.booking_items_id = bi.id
+            JOIN bookings b ON bi.bookings_id = b.id
+            WHERE t.qr_token = :qrToken AND b.events_id = :eventId AND b.status = 'PAID'
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<Ticket> findTicketByQrTokenAndEventIdNative(
+            @Param("qrToken") String qrToken,
+            @Param("eventId") Integer eventId
+    );
+
     // 8. Cập nhật check-in vé
     @Modifying
     @Query(value = """
