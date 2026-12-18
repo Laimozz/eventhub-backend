@@ -188,6 +188,11 @@ public class StaffEventService {
                     .orElse(null);
         }
 
+        if (ticket == null && request.qrToken() != null && !request.qrToken().isBlank()) {
+            ticket = staffTicketRepository.findTicketByQrTokenAndEventIdNative(request.qrToken().trim(), eventId)
+                    .orElse(null);
+        }
+
         if (ticket == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "Không tìm thấy vé hợp lệ hoặc vé không thuộc sự kiện này");

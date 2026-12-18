@@ -59,15 +59,17 @@ public class AdminFinanceRepository {
     public List<AdminMonthlyStatsRow> getMonthlyStats(int months) {
         String sql = """
                 SELECT 
-                    TO_CHAR(paid_at, 'YYYY-MM') AS month_key,
-                    'T' || TO_CHAR(paid_at, 'MM/YY') AS month_label,
-                    COUNT(id) AS total_transactions,
-                    COALESCE(SUM(amount), 0) AS gross_revenue,
-                    COALESCE(SUM(amount) * 0.05, 0) AS net_revenue
-                FROM payments
-                WHERE status = 'SUCCESS'
-                  AND paid_at >= CURRENT_DATE - (? || ' month')::INTERVAL
-                GROUP BY TO_CHAR(paid_at, 'YYYY-MM'), TO_CHAR(paid_at, 'MM/YY')
+                    TO_CHAR(p.paid_at + interval '7 hours', 'YYYY-MM') AS month_key,
+                    'T' || TO_CHAR(p.paid_at + interval '7 hours', 'MM/YY') AS month_label,
+                    COUNT(p.id) AS total_transactions,
+                    COALESCE(SUM(p.amount), 0) AS gross_revenue,
+                    COALESCE(SUM(CASE WHEN NOT pf.reversed THEN pf.platform_fee ELSE 0 END), 0) AS net_revenue
+                FROM payments p LEFT JOIN payment_finances pf ON pf.payments_id=p.id
+                WHERE p.status = 'SUCCESS'
+                  AND p.paid_at >= (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Ho_Chi_Minh')
+                      - ((?::int - 1) || ' month')::INTERVAL - interval '7 hours')
+                  AND p.paid_at < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+                GROUP BY TO_CHAR(p.paid_at + interval '7 hours', 'YYYY-MM'), TO_CHAR(p.paid_at + interval '7 hours', 'MM/YY')
                 ORDER BY month_key ASC
                 """;
 
@@ -104,11 +106,12 @@ public class AdminFinanceRepository {
                     c.id AS category_id,
                     c.name AS category_name,
                     COUNT(DISTINCT e.id) AS total_events,
-                    COUNT(b.id) AS total_orders,
-                    COALESCE(SUM(b.total_amount), 0) AS gross_revenue
+                    COUNT(DISTINCT CASE WHEN p.id IS NOT NULL THEN b.id END) AS total_orders,
+                    COALESCE(SUM(p.amount), 0) AS gross_revenue
                 FROM categories c
                 LEFT JOIN events e ON c.id = e.categories_id
-                LEFT JOIN bookings b ON e.id = b.events_id AND b.status = 'PAID'
+                LEFT JOIN bookings b ON e.id = b.events_id
+                LEFT JOIN payments p ON p.bookings_id=b.id AND p.status='SUCCESS'
                 GROUP BY c.id, c.name
                 ORDER BY gross_revenue DESC
                 """;

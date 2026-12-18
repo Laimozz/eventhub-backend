@@ -1850,3 +1850,41 @@ Các endpoint dành riêng cho nhân viên soát vé (role `STAFF`) phục vụ 
 ## 24. Tích hợp tài chính UC37–42
 
 Hợp đồng hiện hành: [admin-finance-api.md](admin-finance-api.md). Doanh thu Organizer dùng snapshot payment_finances sau phí 5%, không nhân giá vé hiện tại. PAID cộng pending; worker chỉ giải ngân sau khi sự kiện kết thúc và đủ điều kiện. Hoàn thành refund đảo snapshot; PAYMENT_REVIEW không ghi có ví. Các mô tả ví ở mục 18 phải được hiểu theo quy tắc nguồn tiền này. Giữ vé mặc định 5 phút, grace IPN 120 giây; PAY/IPN vẫn là nguồn xác nhận thanh toán, return URL không cấp vé.
+
+### Check-in vé bằng QR token
+
+Endpoint hiện có: POST /api/staff/events/{eventId}/check-in (vai trò STAFF).
+
+Ngoài ticketId hoặc ticketCode, request hỗ trợ trường tùy chọn qrToken chứa nguyên UUID đọc từ QR vé:
+
+```json
+{ "qrToken": "<UUID đọc từ QR vé>" }
+```
+
+Client nên gửi một định danh vé mỗi lần. Để giữ tương thích, server tìm theo ticketId, sau đó ticketCode, rồi qrToken nếu chưa tìm được vé. Token chỉ được đối chiếu trong sự kiện đang chọn và booking đã thanh toán (PAID). Quyền phân công, kiểm tra trạng thái vé và cập nhật check-in có điều kiện được giữ nguyên.
+
+Response giữ cấu trúc hiện tại: ticketCode là mã vé điện tử của vé tìm được, không phải UUID đã gửi. Client quét UUID cần xử lý trường hợp hai giá trị này khác nhau. Lỗi không tìm thấy/sai sự kiện trả 404, chưa được phân công trả 403, vé đã dùng hoặc CANCELLED trả 400, cập nhật xung đột trả 409 theo xử lý hiện có.
+
+## Xuất Excel cho Admin (web và mobile)
+
+Chỉ tài khoản `ADMIN` đang `ACTIVE` được sử dụng, xác thực bằng phiên hiện có. Các API chỉ đọc dữ liệu; không thêm bảng, migration hoặc cập nhật dữ liệu DB.
+
+| Method + endpoint | Báo cáo |
+|---|---|
+| `GET /api/admin/reports/overview/export` | Một file với 5 sheet: Tổng quan, Theo tháng, Theo danh mục, Theo sự kiện, Trạng thái sự kiện |
+| `GET /api/admin/reports/withdrawals/export` | Yêu cầu rút tiền, trạng thái chuyển khoản gần nhất, mã giao dịch, lý do từ chối/lỗi |
+| `GET /api/admin/reports/refunds/export` | Đối soát thanh toán thành công của sự kiện đã hủy, gồm khoản chưa tạo hồ sơ hoàn |
+
+Query chung: `from`, `to` dạng `yyyy-MM-dd`, tính theo ngày Việt Nam (GMT+7), bao gồm cả ngày kết thúc. Mặc định từ đầu tháng hiện tại đến hôm nay. Khoảng ngày tối đa 366 ngày, không vượt quá hôm nay. Mỗi sheet tối đa 50.000 dòng; vượt giới hạn trả lỗi và yêu cầu thu hẹp bộ lọc, không xuất thiếu dòng. Không nhận tham số phân trang.
+
+- `withdrawals`: tùy chọn `status=PENDING|APPROVED|REJECTED|CANCELLED`; lọc theo `requested_at`.
+- `refunds`: tùy chọn `eventId` (sự kiện đã hủy), `status=NOT_CREATED|WAITING|QUEUED|PROCESSING|COMPLETED|FAILED|RECONCILIATION`; lọc theo ngày thanh toán `paid_at`. Trạng thái hoàn là trạng thái tại lúc xuất. `Số tiền yêu cầu hoàn` khác `Tiền đã hoàn` (chỉ tính `COMPLETED`).
+- `overview`: tiền thanh toán từ `payments.SUCCESS` theo `paid_at`; tiền hoàn từ `refunds.COMPLETED` theo `refunded_at`. Phí nền tảng lấy từ `payment_finances.platform_fee` chưa bị đảo của các thanh toán trong kỳ, tại thời điểm xuất; không tự nhân 5%. Số dư ví, tổng người dùng/vé/sự kiện và trạng thái sự kiện là số hiện tại, được ghi rõ trong file. Sheet sự kiện gồm sự kiện có thanh toán hoặc hoàn tiền trong kỳ; sheet danh mục gồm mọi danh mục và doanh số thanh toán trong kỳ.
+- Các sheet được đọc trong một transaction chỉ đọc `REPEATABLE_READ` để nhất quán dữ liệu khi xuất.
+- Thống kê tháng trên màn hình cũng dùng phí đã ghi nhận chưa đảo, nhóm theo tháng GMT+7; thống kê danh mục dùng giao dịch thanh toán thành công thay vì trạng thái đơn đặt vé.
+
+Thành công: `200 OK`, Content-Type `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`, `Content-Disposition: attachment; filename="eventhub-{type}-{from}-{to}.xlsx"`, `Cache-Control: no-store`. Tiền là ô số có định dạng VND, ngày là ô ngày GMT+7, mã giao dịch là văn bản; nội dung người dùng không trở thành công thức. File có bộ lọc cột, cố định tiêu đề, hàng tổng tiền và che số tài khoản ngân hàng.
+
+Lỗi theo envelope JSON hiện có: `400 INVALID_REPORT_FILTER`, `400 REPORT_TOO_LARGE`, `404 REPORT_EMPTY` (rút tiền/hoàn tiền không có dòng phù hợp), `404 CANCELED_EVENT_NOT_FOUND`; `401` phiên không hợp lệ, `403` không có quyền. Báo cáo tổng quan vẫn xuất cấu trúc 5 sheet nếu không có giao dịch.
+
+Web có nút **Xuất Excel** tại tổng quan, rút tiền và hoàn tiền (toàn hệ thống/chi tiết sự kiện); hộp thoại chọn kỳ và trạng thái, tải file từ API. Mobile có nút tại thống kê, rút tiền và mục **Thêm → Xuất đối soát hoàn tiền**; có thể nhập mã sự kiện tùy chọn. Mobile tải bằng phiên hiện có rồi mở bảng chia sẻ của thiết bị để lưu/mở file `.xlsx`, không mở URL có thông tin xác thực ở trình duyệt ngoài.
