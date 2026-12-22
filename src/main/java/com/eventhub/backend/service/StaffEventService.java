@@ -10,9 +10,9 @@ import com.eventhub.backend.entity.Venue;
 import com.eventhub.backend.repository.EventStaffRepository;
 import com.eventhub.backend.repository.StaffTicketRepository;
 import com.eventhub.backend.repository.projection.StaffProjections;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -29,6 +29,7 @@ public class StaffEventService {
 
     private final EventStaffRepository eventStaffRepository;
     private final StaffTicketRepository staffTicketRepository;
+    private final Clock clock;
 
     @Transactional(readOnly = true)
     public List<StaffAssignedEventResponse> findEventsByStaff(Integer staffId) {
@@ -176,7 +177,16 @@ public class StaffEventService {
     // Thực hiện soát vé (Check-in)
     @Transactional
     public StaffDtos.StaffCheckInResultDto checkInTicket(Integer staffId, Integer eventId, StaffCheckInRequest request) {
-        verifyStaffAssigned(staffId, eventId);
+        var event = verifyStaffAssigned(staffId, eventId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (now.isBefore(event.getStartTime().minusHours(2))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Chỉ được check-in từ 2 giờ trước khi sự kiện bắt đầu");
+        }
+        if (!now.isBefore(event.getEndTime())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Sự kiện đã kết thúc, không thể check-in");
+        }
 
         Ticket ticket = null;
         if (request.ticketId() != null) {
@@ -208,7 +218,6 @@ public class StaffEventService {
                     "Vé này đã bị hủy, không thể soát vé");
         }
 
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         int updatedRows = staffTicketRepository.updateCheckInTicketNative(ticket.getId(), staffId, now);
         if (updatedRows == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -235,11 +244,10 @@ public class StaffEventService {
         );
     }
 
-    private void verifyStaffAssigned(Integer staffId, Integer eventId) {
-        if (staffTicketRepository.findEventDetailByStaffAndEventIdNative(eventId, staffId).isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Bạn không có quyền truy cập hoặc chưa được phân công làm việc tại sự kiện này");
-        }
+    private StaffProjections.EventDetail verifyStaffAssigned(Integer staffId, Integer eventId) {
+        return staffTicketRepository.findEventDetailByStaffAndEventIdNative(eventId, staffId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Bạn không có quyền truy cập hoặc chưa được phân công làm việc tại sự kiện này"));
     }
 
     private StaffAssignedEventResponse mapToResponse(EventStaff es) {
