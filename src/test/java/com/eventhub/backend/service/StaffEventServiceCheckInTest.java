@@ -5,14 +5,16 @@ import com.eventhub.backend.entity.Ticket;
 import com.eventhub.backend.repository.EventStaffRepository;
 import com.eventhub.backend.repository.StaffTicketRepository;
 import com.eventhub.backend.repository.projection.StaffProjections;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.api.BeforeEach;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -31,11 +33,43 @@ class StaffEventServiceCheckInTest {
 
     @Mock private EventStaffRepository eventStaffRepository;
     @Mock private StaffTicketRepository tickets;
-    @InjectMocks private StaffEventService service;
+    private StaffEventService service;
+    private static final LocalDateTime START = LocalDateTime.of(2026, 12, 1, 11, 0);
+    private static final LocalDateTime END = START.plusHours(4);
+
+    @BeforeEach
+    void setUp() {
+        setTime(START);
+    }
+
+    private void setTime(LocalDateTime now) {
+        service = new StaffEventService(eventStaffRepository, tickets,
+                Clock.fixed(now.toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+    }
 
     private void assigned() {
+        var event = mock(StaffProjections.EventDetail.class);
+        when(event.getStartTime()).thenReturn(START);
+        lenient().when(event.getEndTime()).thenReturn(END);
         when(tickets.findEventDetailByStaffAndEventIdNative(EVENT_ID, STAFF_ID))
-                .thenReturn(Optional.of(mock(StaffProjections.EventDetail.class)));
+                .thenReturn(Optional.of(event));
+    }
+
+    @Test
+    void shouldRejectQrBeforeOpening() {
+        assigned();
+        setTime(START.minusHours(2).minusSeconds(1));
+        expectFailure(new StaffCheckInRequest(null, null, UUID.randomUUID().toString()), HttpStatus.BAD_REQUEST);
+        verify(tickets, never()).findTicketByQrTokenAndEventIdNative(any(), any());
+    }
+
+    @Test
+    void shouldRejectCodeAtEndAndIdAfterEnd() {
+        assigned();
+        setTime(END);
+        expectFailure(new StaffCheckInRequest(null, "EH-SEED-12-1", null), HttpStatus.BAD_REQUEST);
+        setTime(END.plusSeconds(1));
+        expectFailure(new StaffCheckInRequest(12, null, null), HttpStatus.BAD_REQUEST);
     }
 
     private Ticket ticket(String status) {
@@ -55,6 +89,7 @@ class StaffEventServiceCheckInTest {
 
     @Test
     void shouldCheckInQrTokenAndReturnCanonicalTicketCode() {
+        setTime(START.minusHours(2));
         assigned();
         String token = UUID.randomUUID().toString();
         when(tickets.findTicketByQrTokenAndEventIdNative(token, EVENT_ID))
@@ -74,6 +109,7 @@ class StaffEventServiceCheckInTest {
 
     @Test
     void shouldPreserveTicketCodeCheckIn() {
+        setTime(END.minusSeconds(1));
         assigned();
         when(tickets.findTicketByCodeAndEventIdNative("EH-SEED-12-1", EVENT_ID))
                 .thenReturn(Optional.of(ticket("VALID")));
