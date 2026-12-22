@@ -22,15 +22,15 @@ public interface StaffTicketRepository extends JpaRepository<Ticket, Integer> {
                    e.thumbnail_image_url AS thumbnailImageUrl,
                    e.banner_image_url AS bannerImageUrl,
                    e.image_zone_url AS imageZoneUrl,
-                   e.start_time AS startTime,
-                   e.end_time AS endTime,
+                   CAST(e.start_time AS text) AS startTimeUtc,
+                   CAST(e.end_time AS text) AS endTimeUtc,
                    e.status AS eventStatus,
                    v.city AS venueCity,
                    v.address AS venueAddress,
                    v.capacity AS venueCapacity,
                    org.full_name AS organizerName,
                    es.status AS staffStatus,
-                   es.created_at AS assignedAt
+                   CAST(es.created_at AS text) AS assignedAtUtc
             FROM events e
             JOIN venues v ON e.venues_id = v.id
             JOIN users org ON e.organizer_id = org.id
@@ -89,7 +89,7 @@ public interface StaffTicketRepository extends JpaRepository<Ticket, Integer> {
             SELECT t.id AS ticketId,
                    t.ticket_code AS ticketCode,
                    t.status AS status,
-                   t.checked_in_at AS checkedInAt,
+                   CAST(t.checked_in_at AS text) AS checkedInAtUtc,
                    u.id AS customerId,
                    u.full_name AS customerName,
                    u.email AS customerEmail,

@@ -6,6 +6,12 @@ import java.time.LocalDateTime;
 public final class StaffProjections {
     private StaffProjections() {}
 
+    // Keep UTC wall time intact: native JDBC timestamp conversion can otherwise
+    // apply the JVM timezone before Spring builds the LocalDateTime projection.
+    private static LocalDateTime utcTimestamp(String value) {
+        return value == null ? null : LocalDateTime.parse(value.replace(' ', 'T'));
+    }
+
     public interface CustomerSelect {
         Integer getId();
         String getFullName();
@@ -31,7 +37,10 @@ public final class StaffProjections {
         Integer getTicketId();
         String getTicketCode();
         String getStatus();
-        LocalDateTime getCheckedInAt();
+        String getCheckedInAtUtc();
+        default LocalDateTime getCheckedInAt() {
+            return utcTimestamp(getCheckedInAtUtc());
+        }
         Integer getCustomerId();
         String getCustomerName();
         String getCustomerEmail();
@@ -49,14 +58,23 @@ public final class StaffProjections {
         String getThumbnailImageUrl();
         String getBannerImageUrl();
         String getImageZoneUrl();
-        LocalDateTime getStartTime();
-        LocalDateTime getEndTime();
+        String getStartTimeUtc();
+        String getEndTimeUtc();
+        default LocalDateTime getStartTime() {
+            return utcTimestamp(getStartTimeUtc());
+        }
+        default LocalDateTime getEndTime() {
+            return utcTimestamp(getEndTimeUtc());
+        }
         String getEventStatus();
         String getVenueCity();
         String getVenueAddress();
         Integer getVenueCapacity();
         String getOrganizerName();
         String getStaffStatus();
-        LocalDateTime getAssignedAt();
+        String getAssignedAtUtc();
+        default LocalDateTime getAssignedAt() {
+            return utcTimestamp(getAssignedAtUtc());
+        }
     }
 }
